@@ -1,0 +1,15 @@
+# IDE (Android Studio / IntelliJ): configuració local de cada persona
+.idea/
+*.iml
+
+# Gradle i builds d'Android
+.gradle/
+build/
+captures/
+.externalNativeBuild/
+.cxx/
+local.properties
+
+# Sistema operatiu
+.DS_Store
+Thumbs.db
