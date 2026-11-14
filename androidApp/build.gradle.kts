@@ -24,6 +24,7 @@ dependencies {
     implementation(compose.materialIconsExtended)
 
     implementation("androidx.navigation:navigation-compose:2.7.7")
+    implementation("com.google.android.gms:play-services-location:21.3.0")
     implementation(libs.compose.uiToolingPreview)
     debugImplementation(libs.compose.uiTooling)
 }

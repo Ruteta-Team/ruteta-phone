@@ -99,10 +99,18 @@ fun WelcomeScreen(
     }
 }
 
-@Preview(name = "Welcome Screen Preview", showBackground = true)
+@Preview(name = "Welcome Screen Light Preview", showBackground = true)
 @Composable
 fun WelcomeScreenPreview() {
-    RutetaTheme {
+    RutetaTheme(darkTheme = false) {
+        WelcomeScreen()
+    }
+}
+
+@Preview(name = "Welcome Screen Dark Preview", showBackground = true)
+@Composable
+fun WelcomeScreenDarkPreview() {
+    RutetaTheme(darkTheme = true) {
         WelcomeScreen()
     }
 }

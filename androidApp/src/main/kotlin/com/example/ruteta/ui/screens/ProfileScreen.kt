@@ -43,6 +43,10 @@ import androidx.compose.ui.unit.sp
 import com.example.ruteta.data.AuthData
 import com.example.ruteta.data.UserProfile
 import com.example.ruteta.ui.theme.RutetaTheme
+import java.time.DayOfWeek
+import java.time.format.DateTimeFormatter
+import java.time.LocalDate
+import java.time.temporal.TemporalAdjusters
 
 @Composable
 fun ProfileScreen(
@@ -160,6 +164,12 @@ fun ProfileScreen(
         Spacer(modifier = Modifier.height(24.dp))
 
         // Tarjeta resumen semanal
+        val today = LocalDate.now()
+        val weekStart = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+        val weekEnd = today.with(TemporalAdjusters.nextOrSame(DayOfWeek.SUNDAY))
+        val dateFormat = DateTimeFormatter.ofPattern("dd/MM")
+        val week = "${weekStart.format(dateFormat)} - ${weekEnd.format(dateFormat)}"
+
         Card(
             modifier = Modifier.fillMaxWidth(),
             colors = CardDefaults.cardColors(containerColor = cardBg),
@@ -177,7 +187,7 @@ fun ProfileScreen(
                         color = MaterialTheme.colorScheme.onBackground,
                     )
                     Text(
-                        text = "09/11 – 15/11",
+                        text = week,
                         fontSize = 12.sp,
                         color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f),
                     )

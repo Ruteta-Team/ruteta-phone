@@ -11,6 +11,7 @@ import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -25,7 +26,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -33,25 +33,23 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.example.ruteta.data.AuthData
 import com.example.ruteta.ui.screens.LoginScreen
+import com.example.ruteta.ui.screens.MapScreen
 import com.example.ruteta.ui.screens.ProfileScreen
 import com.example.ruteta.ui.screens.RegisterStep1Screen
 import com.example.ruteta.ui.screens.RegisterStep2Screen
 import com.example.ruteta.ui.screens.WelcomeScreen
-import com.example.ruteta.ui.viewmodel.AuthViewModel
 
 sealed class BottomBarScreen(val route: String, val title: String, val icon: ImageVector) {
     object Feed : BottomBarScreen("feed", "Feed", Icons.Default.Home)
     object Mapas : BottomBarScreen("mapas", "Mapas", Icons.Default.LocationOn)
     object Grabar : BottomBarScreen("grabar", "Grabar", Icons.Default.PlayArrow)
+    object Buscar : BottomBarScreen("buscar", "Buscar", Icons.Default.Search)
     object Perfil : BottomBarScreen("profile", "Perfil", Icons.Default.Person)
 }
 
 @Composable
 fun MainScaffold() {
     val navController = rememberNavController()
-    // Instanciamos el ViewModel compartido para toda la navegación
-    val authViewModel: AuthViewModel = viewModel()
-
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry?.destination?.route
 
@@ -59,6 +57,7 @@ fun MainScaffold() {
         BottomBarScreen.Feed.route,
         BottomBarScreen.Mapas.route,
         BottomBarScreen.Grabar.route,
+        BottomBarScreen.Buscar.route,
         BottomBarScreen.Perfil.route,
     )
 
@@ -77,6 +76,7 @@ fun MainScaffold() {
                         BottomBarScreen.Feed,
                         BottomBarScreen.Mapas,
                         BottomBarScreen.Grabar,
+                        BottomBarScreen.Buscar,
                         BottomBarScreen.Perfil,
                     )
 
@@ -172,20 +172,22 @@ fun MainScaffold() {
                 }
             }
             composable(BottomBarScreen.Mapas.route) {
-                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text("Pantalla Mapas", color = MaterialTheme.colorScheme.onBackground)
-                }
+                MapScreen()
             }
             composable(BottomBarScreen.Grabar.route) {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Text("Pantalla Grabar", color = MaterialTheme.colorScheme.onBackground)
                 }
             }
+            composable(BottomBarScreen.Buscar.route) {
+                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Text("Pantalla Buscar", color = MaterialTheme.colorScheme.onBackground)
+                }
+            }
             composable(BottomBarScreen.Perfil.route) {
                 ProfileScreen(
-                    userProfile = authViewModel.currentUser,
+                    userProfile = AuthData.currentUser,
                     onLogout = {
-                        authViewModel.logout()
                         AuthData.logout()
                         navController.navigate("welcome") {
                             popUpTo(navController.graph.findStartDestination().id) { inclusive = true }
