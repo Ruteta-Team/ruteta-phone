@@ -8,21 +8,25 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 
 private val DarkColorScheme = darkColorScheme(
-    primary = PurplePrimary,
+    primary = DarkPurplePrimary,
     background = DarkBackground,
     surface = DarkSurface,
+    surfaceVariant = DarkCardBackground,
     onPrimary = Color.White,
     onBackground = DarkTextPrimary,
-    onSurface = DarkTextPrimary
+    onSurface = DarkTextPrimary,
+    outline = DarkCardBorder,
 )
 
 private val LightColorScheme = lightColorScheme(
     primary = PurplePrimary,
     background = LightBackground,
     surface = LightSurface,
+    surfaceVariant = LightCardBackground,
     onPrimary = Color.White,
     onBackground = LightTextPrimary,
-    onSurface = LightTextPrimary
+    onSurface = LightTextPrimary,
+    outline = LightCardBorder,
 )
 
 @Composable

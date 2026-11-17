@@ -1,6 +1,10 @@
 package com.example.ruteta.ui.screens
 
+import android.content.res.Configuration
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,7 +26,6 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -35,27 +38,34 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.ruteta.data.AuthData
 import com.example.ruteta.data.UserProfile
+import com.example.ruteta.ui.theme.DarkCardBackground
+import com.example.ruteta.ui.theme.DarkCardBorder
+import com.example.ruteta.ui.theme.DarkPurplePrimary
+import com.example.ruteta.ui.theme.LightCardBackground
+import com.example.ruteta.ui.theme.LightCardBorder
+import com.example.ruteta.ui.theme.PurpleDarkPill
+import com.example.ruteta.ui.theme.PurplePrimary
 import com.example.ruteta.ui.theme.RutetaTheme
 import java.time.DayOfWeek
-import java.time.format.DateTimeFormatter
 import java.time.LocalDate
+import java.time.format.DateTimeFormatter
 import java.time.temporal.TemporalAdjusters
 
 @Composable
 fun ProfileScreen(
     modifier: Modifier = Modifier,
     userProfile: UserProfile? = AuthData.currentUser,
+    isDark: Boolean = isSystemInDarkTheme(),
     onLogout: () -> Unit = {},
 ) {
-    val isDark = MaterialTheme.colorScheme.background == Color(0xFF121212)
-    val cardBg = if (isDark) Color(0xFF1C221C) else Color(0xFFEAFCEB)
+    val cardBg = if (isDark) DarkCardBackground else LightCardBackground
+    val cardBorder = if (isDark) DarkCardBorder else LightCardBorder
 
     var showMenu by remember { mutableStateOf(false) }
     var showLogoutDialog by remember { mutableStateOf(false) }
@@ -75,9 +85,9 @@ fun ProfileScreen(
         modifier = modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
-            .padding(24.dp),
+            .padding(horizontal = 20.dp, vertical = 16.dp),
     ) {
-        // Cabecera Perfil y Ajustes
+        // Cabecera Perfil y Botón circular de Ajustes
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -85,18 +95,25 @@ fun ProfileScreen(
         ) {
             Text(
                 text = "Perfil",
-                fontSize = 28.sp,
+                fontSize = 32.sp,
                 fontWeight = FontWeight.Bold,
-                fontFamily = FontFamily.Serif,
                 color = MaterialTheme.colorScheme.onBackground,
             )
 
             Box {
-                IconButton(onClick = { showMenu = !showMenu }) {
+                Box(
+                    modifier = Modifier
+                        .size(42.dp)
+                        .clip(CircleShape)
+                        .background(if (isDark) Color(0xFF23272A) else PurpleDarkPill)
+                        .clickable { showMenu = !showMenu },
+                    contentAlignment = Alignment.Center,
+                ) {
                     Icon(
                         imageVector = Icons.Default.Settings,
                         contentDescription = "Configuración",
-                        tint = MaterialTheme.colorScheme.onBackground,
+                        tint = Color.White,
+                        modifier = Modifier.size(22.dp),
                     )
                 }
 
@@ -115,22 +132,22 @@ fun ProfileScreen(
             }
         }
 
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(20.dp))
 
-        // Datos del Usuario obtenidos de AuthData
+        // Datos del Usuario (Avatar grande y tipografía clara)
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(
                 modifier = Modifier
-                    .size(64.dp)
+                    .size(72.dp)
                     .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.primary),
+                    .background(if (isDark) DarkPurplePrimary else PurplePrimary),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
                     text = initials.ifEmpty { "EA" },
                     color = Color.White,
                     fontWeight = FontWeight.Bold,
-                    fontSize = 20.sp,
+                    fontSize = 24.sp,
                 )
             }
             Spacer(modifier = Modifier.width(16.dp))
@@ -138,20 +155,21 @@ fun ProfileScreen(
                 Text(
                     text = name,
                     fontWeight = FontWeight.Bold,
-                    fontSize = 18.sp,
+                    fontSize = 20.sp,
                     color = MaterialTheme.colorScheme.onBackground,
                 )
+                Spacer(modifier = Modifier.height(2.dp))
                 Text(
                     text = username,
-                    fontSize = 14.sp,
+                    fontSize = 15.sp,
                     color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f),
                 )
             }
         }
 
-        Spacer(modifier = Modifier.height(24.dp))
+        Spacer(modifier = Modifier.height(28.dp))
 
-        // Estadísticas principales
+        // Estadísticas principales (Números grandes y claros)
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceAround,
@@ -161,9 +179,9 @@ fun ProfileScreen(
             StatItem(label = "Siguiendo", value = "312")
         }
 
-        Spacer(modifier = Modifier.height(24.dp))
+        Spacer(modifier = Modifier.height(28.dp))
 
-        // Tarjeta resumen semanal
+        // Tarjeta resumen semanal limpia
         val today = LocalDate.now()
         val weekStart = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
         val weekEnd = today.with(TemporalAdjusters.nextOrSame(DayOfWeek.SUNDAY))
@@ -173,27 +191,29 @@ fun ProfileScreen(
         Card(
             modifier = Modifier.fillMaxWidth(),
             colors = CardDefaults.cardColors(containerColor = cardBg),
-            shape = RoundedCornerShape(16.dp),
+            shape = RoundedCornerShape(20.dp),
+            border = BorderStroke(1.dp, cardBorder),
         ) {
-            Column(modifier = Modifier.padding(16.dp)) {
+            Column(modifier = Modifier.padding(20.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
                         text = "Esta semana",
                         fontWeight = FontWeight.Bold,
-                        fontSize = 16.sp,
+                        fontSize = 18.sp,
                         color = MaterialTheme.colorScheme.onBackground,
                     )
                     Text(
                         text = week,
-                        fontSize = 12.sp,
+                        fontSize = 14.sp,
                         color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f),
                     )
                 }
 
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(20.dp))
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -217,8 +237,8 @@ fun ProfileScreen(
                 TextButton(
                     onClick = {
                         showLogoutDialog = false
-                        AuthData.logout() // Limpiamos la sesión en AuthData
-                        onLogout()        // Navegamos a la WelcomeScreen
+                        AuthData.logout()
+                        onLogout()
                     },
                 ) {
                     Text("Sí, cerrar sesión", color = MaterialTheme.colorScheme.primary)
@@ -236,23 +256,37 @@ fun ProfileScreen(
 @Composable
 fun StatItem(label: String, value: String) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(text = label, fontSize = 12.sp, color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f))
-        Text(text = value, fontWeight = FontWeight.Bold, fontSize = 16.sp, color = MaterialTheme.colorScheme.onBackground)
+        Text(text = label, fontSize = 14.sp, color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f))
+        Spacer(modifier = Modifier.height(4.dp))
+        Text(text = value, fontWeight = FontWeight.Bold, fontSize = 22.sp, color = MaterialTheme.colorScheme.onBackground)
     }
 }
 
 @Composable
 fun MetricColumn(title: String, value: String) {
     Column {
-        Text(text = title, fontSize = 12.sp, color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f))
-        Text(text = value, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = MaterialTheme.colorScheme.onBackground)
+        Text(text = title, fontSize = 14.sp, color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f))
+        Spacer(modifier = Modifier.height(4.dp))
+        Text(text = value, fontWeight = FontWeight.Bold, fontSize = 20.sp, color = MaterialTheme.colorScheme.onBackground)
     }
 }
 
-@Preview(name = "Profile Screen Preview", showBackground = true)
+@Preview(name = "Profile Screen Light Preview", showBackground = true)
 @Composable
-fun ProfileScreenPreview() {
-    RutetaTheme {
-        ProfileScreen()
+fun ProfileScreenLightPreview() {
+    RutetaTheme(darkTheme = false) {
+        ProfileScreen(isDark = false)
+    }
+}
+
+@Preview(
+    name = "Profile Screen Dark Preview",
+    showBackground = true,
+    uiMode = Configuration.UI_MODE_NIGHT_YES,
+)
+@Composable
+fun ProfileScreenDarkPreview() {
+    RutetaTheme(darkTheme = true) {
+        ProfileScreen(isDark = true)
     }
 }

@@ -1,19 +1,20 @@
 package com.example.ruteta.navigation
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.RadioButtonChecked
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Timeline
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
@@ -23,7 +24,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -32,17 +35,22 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.example.ruteta.data.AuthData
+import com.example.ruteta.ui.screens.FeedScreen
 import com.example.ruteta.ui.screens.LoginScreen
 import com.example.ruteta.ui.screens.MapScreen
 import com.example.ruteta.ui.screens.ProfileScreen
 import com.example.ruteta.ui.screens.RegisterStep1Screen
 import com.example.ruteta.ui.screens.RegisterStep2Screen
 import com.example.ruteta.ui.screens.WelcomeScreen
+import com.example.ruteta.ui.theme.DarkNavBarBackground
+import com.example.ruteta.ui.theme.DarkPurplePrimary
+import com.example.ruteta.ui.theme.LightNavBarBackground
+import com.example.ruteta.ui.theme.PurplePrimary
 
 sealed class BottomBarScreen(val route: String, val title: String, val icon: ImageVector) {
-    object Feed : BottomBarScreen("feed", "Feed", Icons.Default.Home)
+    object Feed : BottomBarScreen("feed", "Feed", Icons.Default.Timeline)
     object Mapas : BottomBarScreen("mapas", "Mapas", Icons.Default.LocationOn)
-    object Grabar : BottomBarScreen("grabar", "Grabar", Icons.Default.PlayArrow)
+    object Grabar : BottomBarScreen("grabar", "Grabar", Icons.Default.RadioButtonChecked)
     object Buscar : BottomBarScreen("buscar", "Buscar", Icons.Default.Search)
     object Perfil : BottomBarScreen("profile", "Perfil", Icons.Default.Person)
 }
@@ -61,15 +69,17 @@ fun MainScaffold() {
         BottomBarScreen.Perfil.route,
     )
 
-    val isDark = MaterialTheme.colorScheme.background == Color(0xFF121212)
-    val navBarBackground = if (isDark) Color(0xFF1C221C) else Color(0xFFEAFCEB)
+    val isDark = isSystemInDarkTheme()
+    val navBarBackground = if (isDark) DarkNavBarBackground else LightNavBarBackground
+    val activeColor = if (isDark) DarkPurplePrimary else PurplePrimary
+    val inactiveColor = if (isDark) Color.White.copy(alpha = 0.6f) else Color(0xFF243324).copy(alpha = 0.7f)
 
     Scaffold(
         bottomBar = {
             if (showBottomBar) {
                 NavigationBar(
                     containerColor = navBarBackground,
-                    contentColor = MaterialTheme.colorScheme.primary,
+                    contentColor = activeColor,
                     tonalElevation = 8.dp,
                 ) {
                     val items = listOf(
@@ -87,22 +97,26 @@ fun MainScaffold() {
                                 if (screen == BottomBarScreen.Grabar) {
                                     Box(
                                         modifier = Modifier
-                                            .size(56.dp)
-                                            .background(MaterialTheme.colorScheme.primary, CircleShape),
+                                            .size(46.dp)
+                                            .background(activeColor, CircleShape),
                                         contentAlignment = Alignment.Center,
                                     ) {
-                                        Icon(
-                                            screen.icon,
-                                            contentDescription = screen.title,
-                                            tint = Color.Black,
-                                            modifier = Modifier.size(20.dp),
-                                        )
+                                        RecordButtonIcon(modifier = Modifier.size(24.dp))
                                     }
                                 } else {
-                                    Icon(screen.icon, contentDescription = screen.title)
+                                    Icon(
+                                        screen.icon,
+                                        contentDescription = screen.title,
+                                        modifier = Modifier.size(24.dp),
+                                    )
                                 }
                             },
-                            label = { Text(screen.title) },
+                            label = {
+                                Text(
+                                    text = screen.title,
+                                    color = if (selected) activeColor else inactiveColor,
+                                )
+                            },
                             selected = selected,
                             onClick = {
                                 navController.navigate(screen.route) {
@@ -112,10 +126,10 @@ fun MainScaffold() {
                                 }
                             },
                             colors = NavigationBarItemDefaults.colors(
-                                selectedIconColor = MaterialTheme.colorScheme.primary,
-                                unselectedIconColor = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f),
-                                selectedTextColor = MaterialTheme.colorScheme.primary,
-                                unselectedTextColor = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f),
+                                selectedIconColor = activeColor,
+                                unselectedIconColor = inactiveColor,
+                                selectedTextColor = activeColor,
+                                unselectedTextColor = inactiveColor,
                                 indicatorColor = Color.Transparent,
                             ),
                         )
@@ -140,7 +154,7 @@ fun MainScaffold() {
                     onBack = { navController.popBackStack() },
                     onLoginSuccess = { email, _ ->
                         AuthData.login(email = email)
-                        navController.navigate(BottomBarScreen.Perfil.route) {
+                        navController.navigate(BottomBarScreen.Feed.route) {
                             popUpTo("welcome") { inclusive = true }
                         }
                     },
@@ -160,28 +174,26 @@ fun MainScaffold() {
                     onBack = { navController.popBackStack() },
                     onSignUpSuccess = { username ->
                         AuthData.login(email = email, username = username)
-                        navController.navigate(BottomBarScreen.Perfil.route) {
+                        navController.navigate(BottomBarScreen.Feed.route) {
                             popUpTo("welcome") { inclusive = true }
                         }
                     },
                 )
             }
             composable(BottomBarScreen.Feed.route) {
-                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text("Pantalla Feed", color = MaterialTheme.colorScheme.onBackground)
-                }
+                FeedScreen()
             }
             composable(BottomBarScreen.Mapas.route) {
                 MapScreen()
             }
             composable(BottomBarScreen.Grabar.route) {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text("Pantalla Grabar", color = MaterialTheme.colorScheme.onBackground)
+                    Text("Pantalla Grabar")
                 }
             }
             composable(BottomBarScreen.Buscar.route) {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text("Pantalla Buscar", color = MaterialTheme.colorScheme.onBackground)
+                    Text("Pantalla Buscar")
                 }
             }
             composable(BottomBarScreen.Perfil.route) {
@@ -196,5 +208,29 @@ fun MainScaffold() {
                 )
             }
         }
+    }
+}
+
+@Composable
+fun RecordButtonIcon(modifier: Modifier = Modifier) {
+    Canvas(modifier = modifier) {
+        val centerOffset = Offset(size.width / 2f, size.height / 2f)
+        val outerRadius = size.width * 0.38f
+        val innerRadius = size.width * 0.12f
+
+        // Anillo exterior oscuro
+        drawCircle(
+            color = Color(0xFF111111),
+            radius = outerRadius,
+            center = centerOffset,
+            style = Stroke(width = 2.5.dp.toPx()),
+        )
+
+        // Punto central oscuro
+        drawCircle(
+            color = Color(0xFF111111),
+            radius = innerRadius,
+            center = centerOffset,
+        )
     }
 }
