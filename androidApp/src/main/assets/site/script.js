@@ -38,6 +38,15 @@ const navControl = new maplibregl.NavigationControl({
 });
 map.addControl(navControl, 'top-right');
 
+// Función para cambiar de modo claro a modo oscuro usando filtros CSS sobre OpenStreetMap
+window.setDarkMode = function(dark) {
+    if (dark) {
+        document.body.classList.add('dark-theme');
+    } else {
+        document.body.classList.remove('dark-theme');
+    }
+};
+
 // Elemento DOM personalizado para el marcador del usuario (morado Ruteta #A22FFF con pulsación)
 function createCustomUserMarkerElement() {
     const el = document.createElement('div');

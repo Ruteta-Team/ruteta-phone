@@ -30,11 +30,11 @@ dependencies {
 }
 
 android {
-    namespace = "com.example.ruteta"
+    namespace = "cat.ruteta.desktop"
     compileSdk = libs.versions.android.compileSdk.get().toInt()
 
     defaultConfig {
-        applicationId = "com.example.ruteta"
+        applicationId = "cat.ruteta.phone"
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
         versionCode = 1

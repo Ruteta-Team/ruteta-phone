@@ -17,11 +17,11 @@ dependencies {
 
 compose.desktop {
     application {
-        mainClass = "com.example.ruteta.MainKt"
+        mainClass = "cat.ruteta.phone.MainKt"
 
         nativeDistributions {
             targetFormats(TargetFormat.Dmg, TargetFormat.Msi, TargetFormat.Deb)
-            packageName = "com.example.ruteta"
+            packageName = "cat.ruteta.phone"
             packageVersion = "1.0.0"
         }
     }

@@ -10,7 +10,7 @@ plugins {
 kotlin {
     jvm()
     android {
-       namespace = "com.example.ruteta.shared"
+       namespace = "cat.ruteta.desktop.shared"
        compileSdk = libs.versions.android.compileSdk.get().toInt()
        minSdk = libs.versions.android.minSdk.get().toInt()
        compilerOptions {
