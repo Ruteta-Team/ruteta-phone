@@ -30,7 +30,7 @@ dependencies {
 }
 
 android {
-    namespace = "cat.ruteta.desktop"
+    namespace = "cat.ruteta.phone"
     compileSdk = libs.versions.android.compileSdk.get().toInt()
 
     defaultConfig {

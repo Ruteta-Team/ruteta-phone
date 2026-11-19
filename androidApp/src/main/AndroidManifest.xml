@@ -14,7 +14,7 @@
         android:theme="@android:style/Theme.Material.Light.NoActionBar">
         <activity
             android:exported="true"
-            android:name="cat.ruteta.desktop.MainActivity">
+            android:name="cat.ruteta.phone.MainActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -22,7 +22,7 @@
         </activity>
 
         <service
-            android:name="cat.ruteta.desktop.gps.LocationTrackingService"
+            android:name="cat.ruteta.phone.gps.LocationTrackingService"
             android:exported="false" />
     </application>
 
