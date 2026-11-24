@@ -4,13 +4,10 @@ Ruteta és una aplicació per planificar rutes de senderisme i córrer per Mallo
 
 ## Mòduls
 
-- `androidApp`: aplicació Android.
-- `shared`: codi Compose Multiplatform compartit per Android i desktop.
-- `desktopApp`: aplicació desktop per JVM.
-
+- `app`: aplicació Android.
 ## Compilar i executar
 
-- Android: `./gradlew :androidApp:assembleDebug`
+- Android: `./gradlew :app:assembleDebug`
 - Desktop: `./gradlew :desktopApp:run`
 - Tests compartits JVM: `./gradlew :shared:jvmTest`
 - Tests Android host: `./gradlew :shared:testAndroidHostTest`

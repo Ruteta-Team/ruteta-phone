@@ -11,34 +11,34 @@ kotlin {
         jvmTarget = JvmTarget.JVM_11
     }
 }
-
 dependencies {
+
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.lifecycle.viewmodelCompose)
     implementation(libs.androidx.lifecycle.runtimeCompose)
-    implementation(libs.androidx.navigation.compose)
-    implementation(libs.kotlinx.coroutinesAndroid)
 
     implementation(compose.ui)
     implementation(compose.foundation)
     implementation(compose.material3)
     implementation(compose.materialIconsExtended)
 
-    // Credential Manager + inicio de sesión con Google
+    implementation("androidx.navigation:navigation-compose:2.7.7")
+    implementation("com.google.android.gms:play-services-location:21.3.0")
+    implementation(libs.compose.uiToolingPreview)
+    debugImplementation(libs.compose.uiTooling)
+
     implementation(libs.androidx.credentials)
     implementation(libs.androidx.credentials.playServicesAuth)
     implementation(libs.googleid)
-
-    implementation(libs.compose.uiToolingPreview)
-    debugImplementation(libs.compose.uiTooling)
+    implementation(libs.kotlinx.coroutinesAndroid)
 }
 
 android {
-    namespace = "cat.ruteta.auth"
+    namespace = "cat.ruteta.phone"
     compileSdk = libs.versions.android.compileSdk.get().toInt()
 
     defaultConfig {
-        applicationId = "cat.ruteta.auth"
+        applicationId = "cat.ruteta.phone"
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
         versionCode = 1

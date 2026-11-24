@@ -1,13 +1,15 @@
-package cat.ruteta.auth.auth
+package cat.ruteta.phone.auth
 
 import android.app.Application
 import android.content.Context
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import cat.ruteta.auth.R
-import cat.ruteta.auth.data.LocalUserRepository
-import cat.ruteta.auth.data.UserProfile
-import cat.ruteta.auth.data.UserRepository
+import cat.ruteta.phone.R
+import cat.ruteta.phone.auth.GoogleAuthClient
+import cat.ruteta.phone.auth.UsernameRules
+import cat.ruteta.phone.data.UserProfile
+import cat.ruteta.phone.data.UserRepository
+import cat.ruteta.phone.data.LocalUserRepository
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow

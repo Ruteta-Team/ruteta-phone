@@ -217,18 +217,22 @@ fun MainScaffold(authViewModel: AuthViewModel = viewModel()) {
                 SearchScreen()
             }
             composable(BottomBarScreen.Perfil.route) {
-                ProfileScreen(
-                    userProfile = currentUser,
-                    onLogout = {
-                        authViewModel.logout()
-                        navController.navigate("welcome") {
-                            popUpTo(navController.graph.findStartDestination().id) { inclusive = true }
-                        }
-                    },
-                )
+                currentUser?.let { user ->
+                    ProfileScreen(
+                        userProfile = user,
+                        onLogout = {
+                            authViewModel.logout()
+                            navController.navigate("welcome") {
+                                popUpTo(navController.graph.findStartDestination().id) { inclusive = true }
+                            }
+                        },
+                    )
+                }
             }
         }
     }
+}
+
 }
 
 @Composable
@@ -238,7 +242,7 @@ fun RecordButtonIcon(modifier: Modifier = Modifier) {
         val outerRadius = size.width * 0.38f
         val innerRadius = size.width * 0.12f
 
-        // Anillo exterior oscuro
+            // Anillo exterior oscuro
         drawCircle(
             color = Color(0xFF111111),
             radius = outerRadius,
@@ -246,7 +250,7 @@ fun RecordButtonIcon(modifier: Modifier = Modifier) {
             style = Stroke(width = 2.5.dp.toPx()),
         )
 
-        // Punto central oscuro
+            // Punto central oscuro
         drawCircle(
             color = Color(0xFF111111),
             radius = innerRadius,

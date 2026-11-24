@@ -1,4 +1,4 @@
-package cat.ruteta.auth.ui.screens
+package cat.ruteta.phone.ui.screens
 
 import android.content.res.Configuration
 import androidx.compose.foundation.BorderStroke
@@ -48,22 +48,18 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import cat.ruteta.auth.data.UserProfile
-import cat.ruteta.auth.ui.components.ActivityType
-import cat.ruteta.auth.ui.components.FeedMapSnippet
-import cat.ruteta.auth.ui.components.FeedPostCard
-import cat.ruteta.auth.ui.components.FeedPostItem
-import cat.ruteta.auth.ui.components.MetricItem
-import cat.ruteta.auth.ui.theme.DarkCardBackground
-import cat.ruteta.auth.ui.theme.DarkCardBorder
-import cat.ruteta.auth.ui.theme.DarkPurplePrimary
-import cat.ruteta.auth.ui.theme.LightCardBackground
-import cat.ruteta.auth.ui.theme.LightCardBorder
-import cat.ruteta.auth.ui.theme.MapRouteDark
-import cat.ruteta.auth.ui.theme.MapRouteLight
-import cat.ruteta.auth.ui.theme.PurpleDarkPill
-import cat.ruteta.auth.ui.theme.PurplePrimary
-import cat.ruteta.auth.ui.theme.RutetaTheme
+import cat.ruteta.phone.data.UserProfile
+import cat.ruteta.phone.ui.components.ActivityType
+import cat.ruteta.phone.ui.theme.DarkCardBackground
+import cat.ruteta.phone.ui.theme.DarkCardBorder
+import cat.ruteta.phone.ui.theme.DarkPurplePrimary
+import cat.ruteta.phone.ui.theme.LightCardBackground
+import cat.ruteta.phone.ui.theme.LightCardBorder
+import cat.ruteta.phone.ui.theme.MapRouteDark
+import cat.ruteta.phone.ui.theme.MapRouteLight
+import cat.ruteta.phone.ui.theme.PurpleDarkPill
+import cat.ruteta.phone.ui.theme.PurplePrimary
+import cat.ruteta.phone.ui.theme.RutetaTheme
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -83,11 +79,11 @@ data class UserRouteItem(
     val difficulty: String,
 )
 
-private fun sampleUserActivities(user: UserProfile) = listOf(
+val sampleUserActivities = listOf(
     FeedPostItem(
         id = "user_act_1",
-        authorName = user.name,
-        authorInitials = user.initials,
+        authorName = "Edu Aguiló",
+        authorInitials = "EA",
         timeAgo = "Hoy, 08:30",
         title = "Carrera por el Paseo Marítimo",
         distance = "12,4 km",
@@ -99,8 +95,8 @@ private fun sampleUserActivities(user: UserProfile) = listOf(
     ),
     FeedPostItem(
         id = "user_act_2",
-        authorName = user.name,
-        authorInitials = user.initials,
+        authorName = "Edu Aguiló",
+        authorInitials = "EA",
         timeAgo = "Hace 2 días",
         title = "Excursión al Castell de Bellver",
         distance = "8,6 km",
@@ -133,8 +129,8 @@ val sampleUserRoutes = listOf(
 
 @Composable
 fun ProfileScreen(
-    user: UserProfile,
     modifier: Modifier = Modifier,
+    userProfile: UserProfile,
     isDark: Boolean = isSystemInDarkTheme(),
     onLogout: () -> Unit = {},
 ) {
@@ -145,9 +141,14 @@ fun ProfileScreen(
     var showMenu by remember { mutableStateOf(false) }
     var showLogoutDialog by remember { mutableStateOf(false) }
 
-    // Todo lo que se muestra del usuario sale de su cuenta: nombre (Google) y nombre de usuario (registro).
-    val initials = user.initials
-    val activities = remember(user) { sampleUserActivities(user) }
+    val name = userProfile.name
+    val username = userProfile.handle
+    val initials = name.split(" ")
+        .asSequence()
+        .mapNotNull { it.firstOrNull()?.toString() }
+        .take(2)
+        .joinToString("")
+        .uppercase()
 
     LazyColumn(
         modifier = modifier
@@ -214,7 +215,7 @@ fun ProfileScreen(
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
-                        text = initials,
+                        text = initials.ifEmpty { "EA" },
                         color = Color.White,
                         fontWeight = FontWeight.Bold,
                         fontSize = 24.sp,
@@ -223,14 +224,14 @@ fun ProfileScreen(
                 Spacer(modifier = Modifier.width(16.dp))
                 Column {
                     Text(
-                        text = user.name,
+                        text = name,
                         fontWeight = FontWeight.Bold,
                         fontSize = 20.sp,
                         color = MaterialTheme.colorScheme.onBackground,
                     )
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
-                        text = user.handle,
+                        text = username,
                         fontSize = 15.sp,
                         color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f),
                     )
@@ -309,7 +310,7 @@ fun ProfileScreen(
             }
 
             // Lista de actividades del usuario (mismo diseño que en Feed)
-            items(activities, key = { it.id }) { activity ->
+            items(sampleUserActivities, key = { it.id }) { activity ->
                 FeedPostCard(post = activity, isDark = isDark)
             }
         } else {
@@ -512,13 +513,14 @@ fun MetricColumn(title: String, value: String) {
     }
 }
 
-private val previewUser = UserProfile(name = "Edu Aguiló", username = "eduaguilo", email = "edu@example.com")
-
 @Preview(name = "Profile Screen Light Preview", showBackground = true)
 @Composable
 fun ProfileScreenLightPreview() {
     RutetaTheme(darkTheme = false) {
-        ProfileScreen(user = previewUser, isDark = false)
+        ProfileScreen(
+            userProfile = UserProfile("Edu Aguiló", "eduaguilo", "edu@example.com"),
+            isDark = false,
+        )
     }
 }
 
@@ -530,6 +532,9 @@ fun ProfileScreenLightPreview() {
 @Composable
 fun ProfileScreenDarkPreview() {
     RutetaTheme(darkTheme = true) {
-        ProfileScreen(user = previewUser, isDark = true)
+        ProfileScreen(
+            userProfile = UserProfile("Edu Aguiló", "eduaguilo", "edu@example.com"),
+            isDark = true,
+        )
     }
 }
