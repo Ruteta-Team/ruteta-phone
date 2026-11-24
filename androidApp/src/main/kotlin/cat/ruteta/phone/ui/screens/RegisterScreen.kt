@@ -19,100 +19,51 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.runtime.rememberSaveable
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import cat.ruteta.phone.ui.theme.RutetaTheme
+import cat.ruteta.phone.auth.GoogleAccount
+import cat.ruteta.phone.auth.UsernameRules
 
+/**
+ * Último paso del registro: elegir el nombre de usuario.
+ * El nombre real viene de la cuenta de Google. Los errores se muestran en el aviso superior.
+ */
 @Composable
-fun RegisterStep1Screen(
+fun RegisterUsernameScreen(
+    account: GoogleAccount,
     modifier: Modifier = Modifier,
+    isLoading: Boolean = false,
     onBack: () -> Unit = {},
-    onNext: (email: String, password: String) -> Unit = { _, _ -> },
+    onSignUp: (username: String) -> Unit = {},
 ) {
-    var email by remember { mutableStateOf("ruteta@example.com") }
-    var password by remember { mutableStateOf("••••••••••••") }
-
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-            .padding(24.dp),
-    ) {
-        IconButton(onClick = onBack, modifier = Modifier.padding(top = 16.dp)) {
-            Icon(
-                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                contentDescription = "Volver",
-                tint = MaterialTheme.colorScheme.onBackground,
-            )
-        }
-
-        Spacer(modifier = Modifier.height(24.dp))
-
-        Text(
-            text = "Registro",
-            fontSize = 32.sp,
-            fontWeight = FontWeight.Bold,
-            fontFamily = FontFamily.Serif,
-            color = MaterialTheme.colorScheme.onBackground,
-        )
-
-        Spacer(modifier = Modifier.height(32.dp))
-
-        OutlinedTextField(
-            value = email,
-            onValueChange = { email = it },
-            modifier = Modifier.fillMaxWidth(),
-            shape = MaterialTheme.shapes.small,
-        )
-
-        Spacer(modifier = Modifier.height(16.dp))
-
-        OutlinedTextField(
-            value = password,
-            onValueChange = { password = it },
-            modifier = Modifier.fillMaxWidth(),
-            visualTransformation = PasswordVisualTransformation(),
-            shape = MaterialTheme.shapes.small,
-        )
-
-        Spacer(modifier = Modifier.height(24.dp))
-
-        Button(
-            onClick = { onNext(email, password) },
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(56.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
-            shape = MaterialTheme.shapes.medium,
-        ) {
-            Text(text = "NEXT", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = Color.White)
-        }
+    // Sugerencia inicial a partir del nombre de Google; el usuario puede cambiarla.
+    var username by rememberSaveable(account.email) {
+        mutableStateOf(UsernameRules.suggest(account.name, account.email))
     }
-}
-
-@Composable
-fun RegisterStep2Screen(
-    modifier: Modifier = Modifier,
-    onBack: () -> Unit = {},
-    onSignUpSuccess: (username: String) -> Unit = {},
-) {
-    var username by remember { mutableStateOf("") }
 
     Column(
         modifier = modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
+            .imePadding()
             .padding(24.dp),
     ) {
-        IconButton(onClick = onBack, modifier = Modifier.padding(top = 16.dp)) {
+        IconButton(onClick = onBack, enabled = !isLoading, modifier = Modifier.padding(top = 16.dp)) {
             Icon(
                 imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                 contentDescription = "Volver",
@@ -130,27 +81,58 @@ fun RegisterStep2Screen(
             color = MaterialTheme.colorScheme.onBackground,
         )
 
+        Spacer(modifier = Modifier.height(12.dp))
+
+        Text(
+            text = "Hola, ${account.name}. Elige cómo quieres que te encuentren en Ruteta.",
+            fontSize = 16.sp,
+            color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.7f),
+        )
+
         Spacer(modifier = Modifier.height(32.dp))
 
         OutlinedTextField(
             value = username,
-            onValueChange = { username = it },
+            onValueChange = { username = UsernameRules.sanitize(it) },
             modifier = Modifier.fillMaxWidth(),
             shape = MaterialTheme.shapes.small,
-            placeholder = { Text("eduaguiloo", color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.5f)) },
+            singleLine = true,
+            enabled = !isLoading,
+            prefix = { Text("@") },
+            placeholder = {
+                Text("eduaguiloo", color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.5f))
+            },
+            supportingText = { Text(text = UsernameRules.HINT) },
+            keyboardOptions = KeyboardOptions(
+                keyboardType = KeyboardType.Ascii,
+                imeAction = ImeAction.Done,
+            ),
+            keyboardActions = KeyboardActions(onDone = { onSignUp(username) }),
         )
 
         Spacer(modifier = Modifier.height(24.dp))
 
         Button(
-            onClick = { onSignUpSuccess(username.ifBlank { "eduaguiloo" }) },
+            onClick = { onSignUp(username) },
+            enabled = !isLoading,
             modifier = Modifier
                 .fillMaxWidth()
                 .height(56.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = MaterialTheme.colorScheme.primary,
+                disabledContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.7f),
+            ),
             shape = MaterialTheme.shapes.medium,
         ) {
-            Text(text = "SIGN UP", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = Color.White)
+            if (isLoading) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(24.dp),
+                    color = Color.White,
+                    strokeWidth = 2.dp,
+                )
+            } else {
+                Text(text = "SIGN UP", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = Color.White)
+            }
         }
 
         Spacer(modifier = Modifier.height(16.dp))
@@ -165,16 +147,8 @@ fun RegisterStep2Screen(
 
 @Preview(showBackground = true)
 @Composable
-fun RegisterStep1Preview() {
+fun RegisterUsernameScreenPreview() {
     RutetaTheme {
-        RegisterStep1Screen()
-    }
-}
-
-@Preview(showBackground = true)
-@Composable
-fun RegisterStep2Preview() {
-    RutetaTheme {
-        RegisterStep2Screen()
+        RegisterUsernameScreen(account = GoogleAccount(email = "edu@gmail.com", name = "Edu Aguiló"))
     }
 }

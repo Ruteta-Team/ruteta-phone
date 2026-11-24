@@ -1,3 +1,6 @@
 <resources>
     <string name="app_name">Ruteta</string>
+    <string name="google_web_client_id" translatable="false">
+    692252352907-go7l486sjs3ufce2n6hmoov9sbm6cpoo.apps.googleusercontent.com
+    </string>
 </resources>

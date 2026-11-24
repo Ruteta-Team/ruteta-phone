@@ -48,7 +48,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import cat.ruteta.phone.data.AuthData
 import cat.ruteta.phone.data.UserProfile
 import cat.ruteta.phone.ui.components.ActivityType
 import cat.ruteta.phone.ui.theme.DarkCardBackground
@@ -131,7 +130,7 @@ val sampleUserRoutes = listOf(
 @Composable
 fun ProfileScreen(
     modifier: Modifier = Modifier,
-    userProfile: UserProfile? = AuthData.currentUser,
+    userProfile: UserProfile? = userProfile.currentUser,
     isDark: Boolean = isSystemInDarkTheme(),
     onLogout: () -> Unit = {},
 ) {
@@ -142,9 +141,9 @@ fun ProfileScreen(
     var showMenu by remember { mutableStateOf(false) }
     var showLogoutDialog by remember { mutableStateOf(false) }
 
-    val session = userProfile ?: AuthData.currentUser
-    val name = session?.name ?: "Edu Aguiló"
-    val username = session?.username ?: "@eduaguilo"
+    val session = userProfile ?: userProfile.currentUser
+    val name = session?.name ?: userProfile.currentUser?.name
+    val username = session?.username ?: userProfile.currentUser?.username ?: "@eduaguilo"
     val initials = name.split(" ")
         .asSequence()
         .mapNotNull { it.firstOrNull()?.toString() }
