@@ -28,6 +28,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -36,6 +37,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import cat.ruteta.phone.gps.GpsTrackingManager
+import cat.ruteta.phone.gps.TrackingStatus
 import cat.ruteta.phone.ui.components.ActivityType
 import cat.ruteta.phone.ui.components.HikerIcon
 import cat.ruteta.phone.ui.components.RunnerIcon
@@ -46,6 +50,7 @@ import cat.ruteta.phone.ui.theme.LightCardBorder
 import cat.ruteta.phone.ui.theme.PurpleDarkPill
 import cat.ruteta.phone.ui.theme.PurplePrimary
 import cat.ruteta.phone.ui.theme.RutetaTheme
+import kotlin.math.roundToInt
 
 @Composable
 fun RecordScreen(
@@ -54,6 +59,19 @@ fun RecordScreen(
     onClose: () -> Unit = {},
     onStartRecording: (ActivityType) -> Unit = {},
 ) {
+    val trackingStatus by GpsTrackingManager.status.collectAsStateWithLifecycle()
+    val lastLocation by GpsTrackingManager.lastLocation.collectAsStateWithLifecycle()
+    val accuracy = lastLocation?.takeIf { it.hasAccuracy() }?.accuracy
+    val isTracking = trackingStatus == TrackingStatus.Tracking
+    val isGpsAccurate = isTracking && lastLocation?.let(GpsTrackingManager::isAccurate) == true
+    val gpsLabel = when {
+        trackingStatus is TrackingStatus.Error -> "GPS no disponible"
+        !isTracking -> "GPS inactivo"
+        accuracy == null -> "Buscando señal GPS"
+        isGpsAccurate -> "GPS preciso · ±${accuracy.roundToInt()} m"
+        else -> "GPS impreciso · ±${accuracy.roundToInt()} m"
+    }
+
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -65,7 +83,7 @@ fun RecordScreen(
             showTopBar = false,
         )
 
-        // 2. BARRAS FLOTANTES DE CABECERA (X, GPS Preciso, Layers)
+        // 2. BARRAS FLOTANTES DE CABECERA (X, estado GPS, Layers)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -92,7 +110,7 @@ fun RecordScreen(
                 }
             }
 
-            // Indicador flotante GPS preciso
+            // Indicador de precisión de la última posición recibida
             Surface(
                 shape = RoundedCornerShape(50.dp),
                 color = if (isDark) Color(0xFF1E212B).copy(alpha = 0.92f) else Color.White.copy(alpha = 0.95f),
@@ -106,11 +124,11 @@ fun RecordScreen(
                         modifier = Modifier
                             .size(10.dp)
                             .clip(CircleShape)
-                            .background(Color(0xFFA3E635)),
+                            .background(if (isGpsAccurate) Color(0xFFA3E635) else Color(0xFFF59E0B)),
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = "GPS preciso · ±3 m",
+                        text = gpsLabel,
                         fontWeight = FontWeight.Bold,
                         fontSize = 13.sp,
                         color = if (isDark) Color.White else Color(0xFF1E293B),
