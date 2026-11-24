@@ -36,14 +36,19 @@ abstract class ActivityDao {
     @Query("SELECT COALESCE(MAX(seq), -1) FROM track_points WHERE activityId = :id")
     abstract suspend fun maxSeq(id: String): Int
 
-    @Query("SELECT * FROM activities WHERE syncStatus = 'RECORDING' ORDER BY startedAt DESC LIMIT 1")
+    /** La grabación sin terminar (grabando o en pausa), si hay alguna. */
+    @Query("SELECT * FROM activities WHERE syncStatus IN ('RECORDING', 'PAUSED') ORDER BY startedAt DESC LIMIT 1")
     abstract suspend fun getRecording(): ActivityEntity?
 
     @Query("SELECT * FROM activities WHERE syncStatus = 'PENDING' ORDER BY startedAt")
     abstract suspend fun getPending(): List<ActivityEntity>
 
-    @Query("UPDATE activities SET endedAt = :endedAt, syncStatus = 'PENDING', updatedAt = :now WHERE id = :id AND syncStatus = 'RECORDING'")
+    @Query("UPDATE activities SET endedAt = :endedAt, syncStatus = 'PENDING', updatedAt = :now WHERE id = :id AND syncStatus IN ('RECORDING', 'PAUSED')")
     abstract suspend fun markFinished(id: String, endedAt: Long, now: Long)
+
+    /** Cambia entre RECORDING y PAUSED. No toca actividades ya terminadas. */
+    @Query("UPDATE activities SET syncStatus = :status, updatedAt = :now WHERE id = :id AND syncStatus IN ('RECORDING', 'PAUSED')")
+    abstract suspend fun setRecordingState(id: String, status: SyncStatus, now: Long)
 
     @Query("UPDATE activities SET syncStatus = :status, attempts = attempts + :addAttempts, lastError = :error, updatedAt = :now WHERE id = :id")
     abstract suspend fun updateSync(id: String, status: SyncStatus, addAttempts: Int, error: String?, now: Long)

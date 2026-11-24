@@ -14,7 +14,7 @@ class ActivityRepository(context: Context) {
     private val dao = AppDatabase.get(appContext).activityDao()
     private val pointLock = Mutex() // evita que dos puntos simultáneos cojan el mismo seq
 
-    /** Devuelve la actividad que se está grabando (si se pausó o la app se cerró) o crea una nueva. */
+    /** Devuelve la actividad sin terminar (en pausa o porque la app se cerró) o crea una nueva. */
     suspend fun getOrStartRecording(
         activityType: String? = null,
         source: ActivitySource = ActivitySource.PHONE
@@ -32,8 +32,17 @@ class ActivityRepository(context: Context) {
         return id
     }
 
-    /** Id de la actividad que se está grabando, si hay alguna (sobrevive a cierres de la app). */
-    suspend fun currentRecordingId(): String? = dao.getRecording()?.id
+    /** La actividad sin terminar (grabando o en pausa), si hay alguna. Sobrevive a cierres de la app. */
+    suspend fun currentRecording(): ActivityEntity? = dao.getRecording()
+
+    suspend fun currentRecordingId(): String? = currentRecording()?.id
+
+    /** Pausa: la actividad sigue abierta pero no se le añaden puntos. */
+    suspend fun pauseRecording(activityId: String) =
+        dao.setRecordingState(activityId, SyncStatus.PAUSED, System.currentTimeMillis())
+
+    suspend fun resumeRecording(activityId: String) =
+        dao.setRecordingState(activityId, SyncStatus.RECORDING, System.currentTimeMillis())
 
     /** Guarda cada punto en cuanto llega, para no perder nada si la app se cierra. */
     suspend fun addPoint(activityId: String, location: Location) = pointLock.withLock {

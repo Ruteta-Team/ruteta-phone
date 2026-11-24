@@ -10,6 +10,7 @@ enum class ActivitySource { PHONE, WEAR }
 /** Estado de la actividad dentro de la cola de sincronización. */
 enum class SyncStatus {
     RECORDING, // se está grabando; todavía no se sube
+    PAUSED,    // grabación en pausa: no se guardan puntos, pero tampoco se sube
     PENDING,   // terminada, esperando subida (o esperando reintento)
     SYNCING,   // subida en curso
     SYNCED,    // el servidor ha confirmado que la tiene
