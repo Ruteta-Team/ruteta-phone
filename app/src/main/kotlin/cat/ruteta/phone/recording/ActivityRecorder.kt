@@ -96,6 +96,7 @@ object ActivityRecorder {
         val s = _state.value as? RecorderState.Recording ?: return@launchOp
         collectJob?.cancelAndJoin()
         collectJob = null
+        LocationTrackingService.stopForegroundTracking(context)
         repository.pauseRecording(s.activityId)
         _state.value = RecorderState.Paused(s.activityId)
         Log.i(TAG, "‖ Actividad ${s.activityId} en pausa")
@@ -116,6 +117,7 @@ object ActivityRecorder {
         }
         collectJob?.cancelAndJoin()
         collectJob = null
+        LocationTrackingService.stopForegroundTracking(context)
         repository.finishRecording(id)
         _state.value = RecorderState.Idle
         Log.i(TAG, "■ Actividad $id terminada, en cola de subida")
@@ -138,6 +140,7 @@ object ActivityRecorder {
         ensureGpsRunning(context)
         repository.resumeRecording(id)
         collectJob = scope.launch {
+            // Solo posiciones con precisión ≤ 25 m (el filtro vive en gps/).
             GpsTrackingManager.accurateLocationFlow.collect { location ->
                 repository.addPoint(id, location)
             }
@@ -146,8 +149,13 @@ object ActivityRecorder {
         Log.i(TAG, "● Grabando actividad $id")
     }
 
-    /** El GPS lo arranca MapScreen; por si acaso, se pide también aquí (pedirlo dos veces no pasa nada). */
+    /**
+     * Mientras se graba, el GPS va en primer plano (notificación fija) para que siga
+     * con la pantalla apagada. Si Android no lo deja (sin permiso o app en segundo
+     * plano), se intenta al menos el modo normal.
+     */
     private fun ensureGpsRunning(context: Context) {
+        if (LocationTrackingService.startForegroundTracking(context)) return
         try {
             context.startService(
                 Intent(context, LocationTrackingService::class.java).apply {
@@ -155,7 +163,6 @@ object ActivityRecorder {
                 }
             )
         } catch (e: IllegalStateException) {
-            // La app está en segundo plano: Android no deja arrancar el servicio.
             Log.w(TAG, "No se pudo arrancar el servicio GPS: ${e.message}")
         }
     }
