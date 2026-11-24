@@ -11,7 +11,7 @@ import java.util.UUID
 class ActivityRepository(context: Context) {
 
     private val appContext = context.applicationContext
-    private val dao = AppDatabase.get(appContext).activityDao()
+    private val dao = RutetaRoomDb.get(appContext).activityDao()
     private val pointLock = Mutex() // evita que dos puntos simultáneos cojan el mismo seq
 
     /** Devuelve la actividad sin terminar (en pausa o porque la app se cerró) o crea una nueva. */

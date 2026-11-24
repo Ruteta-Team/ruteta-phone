@@ -4,7 +4,7 @@ import android.content.Context
 import android.util.Log
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
-import cat.ruteta.phone.data.AppDatabase
+import cat.ruteta.phone.data.RutetaRoomDb
 import cat.ruteta.phone.data.SyncStatus
 import kotlin.coroutines.cancellation.CancellationException
 
@@ -12,7 +12,7 @@ import kotlin.coroutines.cancellation.CancellationException
 class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
 
     override suspend fun doWork(): Result {
-        val dao = AppDatabase.get(applicationContext).activityDao()
+        val dao = RutetaRoomDb.get(applicationContext).activityDao()
         val uploader = Uploaders.current
 
         dao.resetStuckSyncing()
