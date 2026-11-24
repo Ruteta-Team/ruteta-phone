@@ -1,0 +1,114 @@
+package cat.ruteta.auth.auth
+
+import android.content.Context
+import android.util.Log
+import androidx.credentials.ClearCredentialStateRequest
+import androidx.credentials.Credential
+import androidx.credentials.CredentialManager
+import androidx.credentials.CustomCredential
+import androidx.credentials.GetCredentialRequest
+import androidx.credentials.exceptions.ClearCredentialException
+import androidx.credentials.exceptions.GetCredentialCancellationException
+import androidx.credentials.exceptions.GetCredentialException
+import androidx.credentials.exceptions.NoCredentialException
+import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
+import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
+import com.google.android.libraries.identity.googleid.GoogleIdTokenParsingException
+
+/** Datos de la cuenta de Google con la que el usuario ha iniciado sesión. */
+data class GoogleAccount(
+    val email: String,
+    val name: String,
+)
+
+sealed interface GoogleAuthResult {
+    data class Success(val account: GoogleAccount) : GoogleAuthResult
+
+    /** El usuario cerró el selector de cuentas. No es un error. */
+    data object Cancelled : GoogleAuthResult
+
+    data class Failure(val message: String) : GoogleAuthResult
+}
+
+/**
+ * Envuelve CredentialManager + "Iniciar sesión con Google".
+ *
+ * Usamos [GetSignInWithGoogleOption] (el flujo del botón "Sign in with Google") tanto
+ * para entrar como para registrarse: muestra TODAS las cuentas del dispositivo y
+ * permite añadir una nueva. Si usáramos GetGoogleIdOption con
+ * `filterByAuthorizedAccounts = true`, solo saldrían cuentas ya usadas en la app y
+ * no se podría registrar a nadie nuevo.
+ *
+ * Quién está "registrado" y quién no lo decide [cat.ruteta.auth.data.UserRepository],
+ * no Google.
+ */
+class GoogleAuthClient(
+    context: Context,
+    private val serverClientId: String,
+) {
+    private val credentialManager = CredentialManager.create(context.applicationContext)
+
+    /** @param activityContext debe ser una Activity: CredentialManager muestra su UI sobre ella. */
+    suspend fun signIn(activityContext: Context): GoogleAuthResult {
+        if (serverClientId.isBlank() || serverClientId.startsWith(PLACEHOLDER_PREFIX)) {
+            return GoogleAuthResult.Failure(
+                "Falta configurar google_web_client_id en strings.xml (mira el README).",
+            )
+        }
+
+        val request = GetCredentialRequest.Builder()
+            .addCredentialOption(GetSignInWithGoogleOption.Builder(serverClientId).build())
+            .build()
+
+        return try {
+            val response = credentialManager.getCredential(activityContext, request)
+            toAccount(response.credential)
+        } catch (ignored: GetCredentialCancellationException) {
+            GoogleAuthResult.Cancelled
+        } catch (e: NoCredentialException) {
+            Log.w(TAG, "No hay cuentas de Google disponibles", e)
+            GoogleAuthResult.Failure("No hay ninguna cuenta de Google disponible en este dispositivo.")
+        } catch (e: GetCredentialException) {
+            Log.e(TAG, "Error en CredentialManager: ${e.type}", e)
+            GoogleAuthResult.Failure("No se pudo conectar con Google. Inténtalo de nuevo.")
+        }
+    }
+
+    /** Olvida la cuenta elegida, para que al volver a entrar se muestre de nuevo el selector. */
+    suspend fun clearState() {
+        try {
+            credentialManager.clearCredentialState(ClearCredentialStateRequest())
+        } catch (e: ClearCredentialException) {
+            Log.w(TAG, "No se pudo limpiar el estado de credenciales", e)
+        }
+    }
+
+    private fun toAccount(credential: Credential): GoogleAuthResult {
+        if (credential !is CustomCredential ||
+            credential.type != GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL
+        ) {
+            return GoogleAuthResult.Failure("Tipo de credencial no soportado.")
+        }
+
+        return try {
+            val google = GoogleIdTokenCredential.createFrom(credential.data)
+            val email = google.id.trim().lowercase()
+
+            // El nombre sale de la cuenta de Google; si no lo tiene, probamos nombre + apellidos
+            // y, como último recurso, la parte local del correo.
+            val name = google.displayName?.trim().takeUnless { it.isNullOrBlank() }
+                ?: listOfNotNull(google.givenName, google.familyName).joinToString(" ").trim()
+                    .ifBlank { email.substringBefore('@') }
+
+            GoogleAuthResult.Success(GoogleAccount(email = email, name = name))
+        } catch (e: GoogleIdTokenParsingException) {
+            Log.e(TAG, "Token de Google inválido", e)
+            GoogleAuthResult.Failure("No se pudo leer la respuesta de Google.")
+        }
+    }
+
+    private companion object {
+        const val TAG = "GoogleAuthClient"
+        const val PLACEHOLDER_PREFIX = "TU_WEB_CLIENT_ID"
+    }
+}

@@ -1,0 +1,10 @@
+<resources>
+    <string name="app_name">Ruteta</string>
+
+    <!--
+        ID de cliente de tipo "Aplicación web" creado en Google Cloud Console
+        (APIs y servicios > Credenciales). NO es el ID de cliente de Android.
+        Mira el README para ver los pasos.
+    -->
+    <string name="google_web_client_id" translatable="false">692252352907-go7l486sjs3ufce2n6hmoov9sbm6cpoo.apps.googleusercontent.com</string>
+</resources>

@@ -1,20 +1,3 @@
-<<<<<<< HEAD
-# IDE (Android Studio / IntelliJ): configuració local de cada persona
-.idea/
-*.iml
-
-# Gradle i builds d'Android
-.gradle/
-build/
-captures/
-.externalNativeBuild/
-.cxx/
-local.properties
-
-# Sistema operatiu
-.DS_Store
-Thumbs.db
-=======
 *.iml
 .kotlin
 .gradle
@@ -34,4 +17,3 @@ captures
 !*.xcworkspace/contents.xcworkspacedata
 **/xcshareddata/WorkspaceSettings.xcsettings
 node_modules/
->>>>>>> origin/ui
