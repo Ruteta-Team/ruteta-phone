@@ -1,0 +1,25 @@
+:80 {
+    # tls /ruta/certificate.pem /ruta/key.pem
+    header {
+		# Amaga "Server: Caddy"
+		-Server
+		
+		# Mitigam atacs Cross-Site-Scripting (XSS)
+		# Content-Security-Policy "default-src 'self' *.sirazazel.com"
+		
+		# Activam bloqueig contra atacs XSS del navegador
+		X-XSS-Protection "1; mode=block"
+
+		# Obligam a establir una connexió mitjançant HSTS 
+		# Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
+
+		# Protecció contra atacs que emprin mètodes de clickjacking
+		X-Frame-Options "DENY"
+
+		# Deshabilitam mostrar metadades sensibles sobre el contingut
+		X-Content-Type-Options "nosniff"
+	}
+	root * /srv
+	file_server
+}
+
