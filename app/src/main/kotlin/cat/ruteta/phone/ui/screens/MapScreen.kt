@@ -5,9 +5,14 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.util.Log
+import android.view.View
 import android.view.ViewGroup
 import android.webkit.ConsoleMessage
 import android.webkit.WebChromeClient
+import android.webkit.WebResourceError
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -122,6 +127,44 @@ fun MapScreen(
         }
     }
 
+    // --- DATOS DE PRUEBA TEMPORALES (Semana 2) ---
+    // Aquí se conectarán en el futuro los datos reales que devuelva el backend (Amos) / ORS
+    val sampleRouteGeoJson = """
+        {
+          "type": "Feature",
+          "geometry": {
+            "type": "LineString",
+            "coordinates": [
+              [2.6502, 39.5696],
+              [2.6530, 39.5710],
+              [2.6580, 39.5730],
+              [2.6620, 39.5700]
+            ]
+          }
+        }
+    """.trimIndent()
+
+    val sampleWaypointsJson = """
+        [
+          [2.6502, 39.5696],
+          [2.6620, 39.5700]
+        ]
+    """.trimIndent()
+
+    // Efecto reactivo temporal para pintar la ruta de prueba y waypoints en el mapa al cargar
+    LaunchedEffect(isMapLoaded) {
+        if (isMapLoaded) {
+            webViewRef?.evaluateJavascript(
+                "if (window.setRouteGeometry) { window.setRouteGeometry($sampleRouteGeoJson); }",
+                null,
+            )
+            webViewRef?.evaluateJavascript(
+                "if (window.setWaypoints) { window.setWaypoints($sampleWaypointsJson); }",
+                null,
+            )
+        }
+    }
+
     val isInspectionMode = LocalInspectionMode.current
 
     Box(
@@ -156,12 +199,15 @@ fun MapScreen(
                         settings.databaseEnabled = true
                         settings.allowFileAccess = true
                         settings.allowContentAccess = true
+                        settings.mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
+                        setLayerType(View.LAYER_TYPE_HARDWARE, null)
 
                         // Modo de caché óptimo: usa caché local cuando no hay conexión
                         settings.cacheMode = WebSettings.LOAD_DEFAULT
 
                         webChromeClient = object : WebChromeClient() {
                             override fun onConsoleMessage(consoleMessage: ConsoleMessage?): Boolean {
+                                Log.d("RutetaMap", "JS Console [${consoleMessage?.messageLevel()}]: ${consoleMessage?.message()} (line ${consoleMessage?.lineNumber()})")
                                 return true
                             }
                         }
@@ -169,9 +215,14 @@ fun MapScreen(
                         webViewClient = object : WebViewClient() {
                             override fun onPageFinished(view: WebView?, url: String?) {
                                 super.onPageFinished(view, url)
+                                Log.d("RutetaMap", "WebView onPageFinished: $url")
                                 isMapLoaded = true
                                 evaluateJavascript(
                                     "if (window.setDarkMode) { window.setDarkMode($isDark); }",
+                                    null,
+                                )
+                                evaluateJavascript(
+                                    "if (window.map && typeof window.map.resize === 'function') { window.map.resize(); }",
                                     null,
                                 )
                                 lastLocation?.let { loc ->
@@ -180,6 +231,24 @@ fun MapScreen(
                                         null,
                                     )
                                 }
+                            }
+
+                            override fun onReceivedError(
+                                view: WebView?,
+                                request: WebResourceRequest?,
+                                error: WebResourceError?,
+                            ) {
+                                super.onReceivedError(view, request, error)
+                                Log.e("RutetaMap", "WebView Error: ${error?.description} for URL: ${request?.url}")
+                            }
+
+                            override fun onReceivedHttpError(
+                                view: WebView?,
+                                request: WebResourceRequest?,
+                                errorResponse: WebResourceResponse?,
+                            ) {
+                                super.onReceivedHttpError(view, request, errorResponse)
+                                Log.e("RutetaMap", "WebView HTTP Error: ${errorResponse?.statusCode} for URL: ${request?.url}")
                             }
                         }
 

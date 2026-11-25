@@ -16,6 +16,11 @@ body.dark-theme {
 }
 
 #map {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    right: 0;
     width: 100%;
     height: 100%;
     background-color: #e5e3df;
@@ -105,4 +110,14 @@ body.dark-theme .maplibregl-ctrl-group button span {
         transform: translate(-50%, -50%) scale(0.9);
         opacity: 0.9;
     }
+}
+
+/* Leaflet Dark Theme Tile Inversion */
+body.dark-theme .leaflet-tile-pane {
+    filter: invert(90%) hue-rotate(180deg) brightness(85%) contrast(110%);
+}
+
+/* Ocultar atribución por defecto de Leaflet */
+.leaflet-control-attribution {
+    display: none !important;
 }
