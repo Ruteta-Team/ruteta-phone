@@ -11,7 +11,8 @@ import java.util.UUID
 class ActivityRepository(context: Context) {
 
     private val appContext = context.applicationContext
-    private val dao = RutetaRoomDb.get(appContext).activityDao()
+    private val database = RutetaRoomDb.get(appContext)
+    private val dao = database.activityDao()
     private val pointLock = Mutex() // evita que dos puntos simultáneos cojan el mismo seq
 
     /** Devuelve la actividad sin terminar (en pausa o porque la app se cerró) o crea una nueva. */
@@ -55,7 +56,7 @@ class ActivityRepository(context: Context) {
                     latitude = location.latitude,
                     longitude = location.longitude,
                     altitude = if (location.hasAltitude()) location.altitude else null,
-                    accuracy = if (location.hasAccuracy()) location.accuracy else null,
+                    accuracy = if (location.hasAccuracy()) location.accuracy.toDouble() else null,
                     time = location.time
                 )
             )
@@ -80,30 +81,8 @@ class ActivityRepository(context: Context) {
         }
     }
 
-    /**
-     * Mete en la cola una actividad ya terminada que viene de fuera (el reloj).
-     * Si llega dos veces con el mismo id, la segunda se ignora: no hay duplicados.
-     * TODO: adaptar los parámetros al formato que se acuerde con Xesc.
-     */
-    suspend fun importCompleted(
-        id: String,
-        source: ActivitySource,
-        startedAt: Long,
-        endedAt: Long,
-        points: List<TrackPointEntity>,
-        activityType: String? = null
-    ) {
-        dao.insertCompleted(
-            ActivityEntity(
-                id = id,
-                source = source,
-                activityType = activityType,
-                startedAt = startedAt,
-                endedAt = endedAt,
-                syncStatus = SyncStatus.PENDING
-            ),
-            points.map { it.copy(activityId = id) }
-        )
-        SyncScheduler.schedule(appContext)
-    }
+    suspend fun importCompleted(payload: String): WearImportResult =
+        WearActivityImporter(database).importCompleted(payload).also {
+            if (it is WearImportResult.Accepted) SyncScheduler.schedule(appContext)
+        }
 }

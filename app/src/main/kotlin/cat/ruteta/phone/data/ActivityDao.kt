@@ -4,7 +4,6 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
-import androidx.room.Transaction
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -17,12 +16,11 @@ abstract class ActivityDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     abstract suspend fun insertPoints(points: List<TrackPointEntity>)
 
-    /** Inserta una actividad ya terminada con todos sus puntos (p. ej. la que llega del reloj). */
-    @Transaction
-    open suspend fun insertCompleted(activity: ActivityEntity, points: List<TrackPointEntity>) {
-        insertActivity(activity)
-        insertPoints(points)
-    }
+    @Insert
+    abstract suspend fun insertHeartRateSamples(samples: List<HeartRateSampleEntity>)
+
+    @Query("SELECT * FROM heart_rate_samples WHERE activityId = :id ORDER BY sampleIndex")
+    abstract suspend fun getHeartRateSamples(id: String): List<HeartRateSampleEntity>
 
     @Query("SELECT * FROM activities WHERE id = :id")
     abstract suspend fun getActivity(id: String): ActivityEntity?
