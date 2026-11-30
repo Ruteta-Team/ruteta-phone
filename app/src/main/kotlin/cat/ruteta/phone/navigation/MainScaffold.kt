@@ -43,6 +43,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import cat.ruteta.phone.auth.AuthEvent
 import cat.ruteta.phone.auth.AuthViewModel
+import cat.ruteta.phone.recording.ActivityRecorder
 import cat.ruteta.phone.ui.screens.FeedScreen
 import cat.ruteta.phone.ui.screens.MapScreen
 import cat.ruteta.phone.ui.screens.ProfileScreen
@@ -211,7 +212,14 @@ fun MainScaffold(authViewModel: AuthViewModel = viewModel()) {
                     MapScreen()
                 }
                 composable(BottomBarScreen.Grabar.route) {
-                    RecordScreen()
+                    val recorderState by ActivityRecorder.state.collectAsStateWithLifecycle()
+                    RecordScreen(
+                        recorderState = recorderState,
+                        onStartRecording = { type -> ActivityRecorder.start(context, type.name) },
+                        onPause = { ActivityRecorder.pause(context) },
+                        onResume = { ActivityRecorder.resume(context) },
+                        onStop = { ActivityRecorder.stop(context) },
+                    )
                 }
                 composable(BottomBarScreen.Buscar.route) {
                     SearchScreen()
@@ -232,7 +240,6 @@ fun MainScaffold(authViewModel: AuthViewModel = viewModel()) {
             }
         }
     }
-
 }
 
 @Composable
