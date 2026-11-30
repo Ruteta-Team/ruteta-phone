@@ -20,7 +20,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Layers
+import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -40,6 +42,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cat.ruteta.phone.gps.GpsTrackingManager
 import cat.ruteta.phone.gps.TrackingStatus
+import cat.ruteta.phone.recording.RecorderState
 import cat.ruteta.phone.ui.components.ActivityType
 import cat.ruteta.phone.ui.components.HikerIcon
 import cat.ruteta.phone.ui.components.RunnerIcon
@@ -58,6 +61,10 @@ fun RecordScreen(
     isDark: Boolean = isSystemInDarkTheme(),
     onClose: () -> Unit = {},
     onStartRecording: (ActivityType) -> Unit = {},
+    recorderState: RecorderState = RecorderState.Idle,
+    onPause: () -> Unit = {},
+    onResume: () -> Unit = {},
+    onStop: () -> Unit = {},
 ) {
     val trackingStatus by GpsTrackingManager.status.collectAsStateWithLifecycle()
     val lastLocation by GpsTrackingManager.lastLocation.collectAsStateWithLifecycle()
@@ -182,6 +189,15 @@ fun RecordScreen(
 
                 Spacer(modifier = Modifier.height(20.dp))
 
+                if (recorderState != RecorderState.Idle) {
+                    RecordingControls(
+                        isPaused = recorderState is RecorderState.Paused,
+                        isDark = isDark,
+                        onPause = onPause,
+                        onResume = onResume,
+                        onStop = onStop,
+                    )
+                } else {
                 // Opción 1: Carrera
                 ActivityRecordOptionCard(
                     title = "Carrera",
@@ -199,7 +215,74 @@ fun RecordScreen(
                     isDark = isDark,
                     onClick = { onStartRecording(ActivityType.EXCURSION) },
                 )
+                }
             }
+        }
+    }
+}
+
+/** Controles mientras hay una actividad abierta: Pausar/Reanudar y Parar. */
+@Composable
+fun RecordingControls(
+    isPaused: Boolean,
+    isDark: Boolean,
+    onPause: () -> Unit,
+    onResume: () -> Unit,
+    onStop: () -> Unit,
+) {
+    val primary = if (isDark) DarkPurplePrimary else PurplePrimary
+
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(
+            text = if (isPaused) "En pausa" else "Grabando",
+            fontSize = 22.sp,
+            fontWeight = FontWeight.Bold,
+            color = if (isDark) Color.White else Color(0xFF1E293B),
+        )
+
+        Spacer(modifier = Modifier.height(20.dp))
+
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(32.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            RecordingControlButton(
+                icon = if (isPaused) Icons.Default.PlayArrow else Icons.Default.Pause,
+                contentDescription = if (isPaused) "Reanudar" else "Pausar",
+                background = primary,
+                onClick = if (isPaused) onResume else onPause,
+            )
+            RecordingControlButton(
+                icon = Icons.Default.Stop,
+                contentDescription = "Parar",
+                background = Color(0xFFDC2626),
+                onClick = onStop,
+            )
+        }
+    }
+}
+
+@Composable
+private fun RecordingControlButton(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    contentDescription: String,
+    background: Color,
+    onClick: () -> Unit,
+) {
+    Box(
+        modifier = Modifier
+            .size(64.dp)
+            .clip(CircleShape)
+            .background(background),
+        contentAlignment = Alignment.Center,
+    ) {
+        IconButton(onClick = onClick, modifier = Modifier.fillMaxSize()) {
+            Icon(
+                imageVector = icon,
+                contentDescription = contentDescription,
+                tint = Color.White,
+                modifier = Modifier.size(32.dp),
+            )
         }
     }
 }
