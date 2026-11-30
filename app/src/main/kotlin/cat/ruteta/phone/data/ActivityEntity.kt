@@ -30,5 +30,7 @@ data class ActivityEntity(
     val syncStatus: SyncStatus = SyncStatus.RECORDING,
     val attempts: Int = 0,
     val lastError: String? = null,
-    val updatedAt: Long = System.currentTimeMillis()
+    val updatedAt: Long = System.currentTimeMillis(),
+    val activeDurationMillis: Long? = null,
+    val activeDistanceMeters: Double? = null
 )
