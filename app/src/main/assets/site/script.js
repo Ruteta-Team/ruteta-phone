@@ -127,3 +127,13 @@ window.clearRoute = function() {
     window.setRouteGeometry(null);
     window.setWaypoints([]);
 };
+
+// --- NUEVO (Semana 3): Captura de clics en el mapa para añadir waypoints ---
+map.on('click', (e) => {
+    const lat = e.latlng.lat;
+    const lng = e.latlng.lng;
+    if (window.AndroidBridge && typeof window.AndroidBridge.onMapClicked === 'function') {
+        window.AndroidBridge.onMapClicked(lat, lng);
+    }
+});
+

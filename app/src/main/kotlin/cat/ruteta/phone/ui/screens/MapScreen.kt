@@ -9,6 +9,7 @@ import android.util.Log
 import android.view.View
 import android.view.ViewGroup
 import android.webkit.ConsoleMessage
+import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
@@ -258,6 +259,13 @@ fun MapScreen(
                         }
 
                         loadUrl("file:///android_asset/site/index.html")
+                        addJavascriptInterface(
+                            MapJavaScriptBridge { lat, lng ->
+                                routeViewModel.addWaypoint(lat, lng)
+                                Log.d("RutetaMap", "Waypoint added via map click: lat=$lat, lng=$lng")
+                            },
+                            "AndroidBridge"
+                        )
                         webViewRef = this
                     }
                 },
@@ -397,5 +405,14 @@ private fun startTracking(context: Context) {
 fun MapScreenPreview() {
     RutetaTheme {
         MapScreen()
+    }
+}
+
+class MapJavaScriptBridge(private val onMapClicked: (Double, Double) -> Unit) {
+    @JavascriptInterface
+    fun onMapClicked(lat: Double, lng: Double) {
+        android.os.Handler(android.os.Looper.getMainLooper()).post {
+            onMapClicked.invoke(lat, lng)
+        }
     }
 }
