@@ -6,11 +6,19 @@ const map = L.map('map', {
 // Añadir controles de zoom arriba a la derecha
 L.control.zoom({ position: 'topright' }).addTo(map);
 
+// Posicionar la atribución abajo a la izquierda para no solaparla con el FAB inferior derecho
+map.attributionControl.setPosition('bottomleft');
+
 // Capa ráster de OpenStreetMap
 const osmLayer = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
     maxZoom: 19,
-    attribution: '&copy; OpenStreetMap contributors'
+    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> contributors'
 }).addTo(map);
+
+// Reajuste de dimensiones del mapa Leaflet (usado desde onPageFinished en Android)
+window.invalidateMapSize = function() {
+    map.invalidateSize();
+};
 
 // Función para modo oscuro
 window.setDarkMode = function(dark) {
@@ -25,10 +33,15 @@ let userMarker = null;
 let accuracyCircle = null;
 let routePolyline = null;
 let waypointMarkers = [];
+let waypointSelectionEnabled = true;
+
+window.setWaypointSelectionEnabled = function(enabled) {
+    waypointSelectionEnabled = Boolean(enabled);
+};
 
 // Función llamada desde Android con la ubicación GPS
 window.updateUserLocation = function(latitude, longitude, accuracy = 10, shouldFly = true) {
-    if (!latitude || !longitude) return;
+    if (latitude == null || longitude == null) return;
 
     const latLng = [latitude, longitude];
 
@@ -114,10 +127,41 @@ window.setWaypoints = function(waypoints) {
             iconAnchor: [9, 9]
         });
 
-        const marker = L.marker([lat, lng], { icon: wpIcon })
-            .addTo(map)
-            .bindPopup(`<strong>Punto ${index + 1}</strong>`);
+        const marker = L.marker([lat, lng], {
+            icon: wpIcon,
+            draggable: waypointSelectionEnabled
+        }).addTo(map);
 
+        const popupContainer = document.createElement('div');
+        popupContainer.className = 'waypoint-popup';
+
+        const title = document.createElement('strong');
+        title.textContent = `Punto ${index + 1}`;
+        popupContainer.appendChild(title);
+
+        if (waypointSelectionEnabled) {
+            const removeBtn = document.createElement('button');
+            removeBtn.type = 'button';
+            removeBtn.className = 'waypoint-remove-btn';
+            removeBtn.textContent = 'Quitar punto';
+            removeBtn.addEventListener('click', (ev) => {
+                L.DomEvent.stopPropagation(ev);
+                map.closePopup();
+                if (window.AndroidBridge && typeof window.AndroidBridge.onWaypointRemoved === 'function') {
+                    window.AndroidBridge.onWaypointRemoved(index);
+                }
+            });
+            popupContainer.appendChild(removeBtn);
+
+            marker.on('dragend', (event) => {
+                const pos = event.target.getLatLng();
+                if (window.AndroidBridge && typeof window.AndroidBridge.onWaypointMoved === 'function') {
+                    window.AndroidBridge.onWaypointMoved(index, pos.lat, pos.lng);
+                }
+            });
+        }
+
+        marker.bindPopup(popupContainer);
         waypointMarkers.push(marker);
     });
 };
@@ -130,6 +174,7 @@ window.clearRoute = function() {
 
 // --- NUEVO (Semana 3): Captura de clics en el mapa para añadir waypoints ---
 map.on('click', (e) => {
+    if (!waypointSelectionEnabled) return;
     const lat = e.latlng.lat;
     const lng = e.latlng.lng;
     if (window.AndroidBridge && typeof window.AndroidBridge.onMapClicked === 'function') {

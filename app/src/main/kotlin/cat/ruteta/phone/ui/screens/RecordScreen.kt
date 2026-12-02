@@ -81,6 +81,7 @@ fun RecordScreen(
         MapScreen(
             modifier = Modifier.fillMaxSize(),
             showTopBar = false,
+            enableWaypointSelection = false,
         )
 
         // 2. BARRAS FLOTANTES DE CABECERA (X, estado GPS, Layers)

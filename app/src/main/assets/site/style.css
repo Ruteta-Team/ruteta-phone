@@ -31,93 +31,70 @@ body.dark-theme #map {
     background-color: #121418;
 }
 
-/* Modo oscuro nativo sobre OpenStreetMap mediante filtros CSS (Inversión + Matiz) */
-@media (prefers-color-scheme: dark) {
-    #map .maplibregl-canvas-container {
-        filter: invert(90%) hue-rotate(180deg) brightness(85%) contrast(110%);
-    }
-    .maplibregl-ctrl-group {
-        background-color: rgba(28, 31, 38, 0.95) !important;
-    }
-    .maplibregl-ctrl-group button span {
-        filter: invert(100%);
-    }
-}
-
-body.dark-theme #map .maplibregl-canvas-container {
-    filter: invert(90%) hue-rotate(180deg) brightness(85%) contrast(110%);
-}
-
-body.dark-theme .maplibregl-ctrl-group {
-    background-color: rgba(28, 31, 38, 0.95) !important;
-}
-
-body.dark-theme .maplibregl-ctrl-group button span {
-    filter: invert(100%);
-}
-
-/* Reubicación y ajuste de los controles de navegación de MapLibre (zoom +/- y brújula) */
-.maplibregl-ctrl-top-right {
-    top: 96px !important;
-    right: 14px !important;
-    z-index: 5 !important;
-}
-
-.maplibregl-ctrl-group {
-    background-color: rgba(255, 255, 255, 0.95) !important;
-    border-radius: 12px !important;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15) !important;
-    border: none !important;
-    overflow: hidden !important;
-}
-
-.maplibregl-ctrl-group button {
-    width: 38px !important;
-    height: 38px !important;
-}
-
-/* Ocultar completamente el control de atribución */
-.maplibregl-ctrl-attrib,
-.maplibregl-ctrl-bottom-right,
-.maplibregl-ctrl-attrib-button {
-    display: none !important;
-    visibility: hidden !important;
-    opacity: 0 !important;
-    pointer-events: none !important;
-}
-
-/* Animación de pulso para el halo de precisión del usuario */
-.user-location-halo {
-    position: absolute;
-    border-radius: 50%;
-    background-color: rgba(162, 47, 255, 0.2);
-    border: 1.5px solid rgba(162, 47, 255, 0.6);
-    pointer-events: none;
-    transform: translate(-50%, -50%);
-    animation: haloPulse 2.5s infinite ease-out;
-}
-
-@keyframes haloPulse {
-    0% {
-        transform: translate(-50%, -50%) scale(0.9);
-        opacity: 0.9;
-    }
-    70% {
-        transform: translate(-50%, -50%) scale(1.05);
-        opacity: 0.5;
-    }
-    100% {
-        transform: translate(-50%, -50%) scale(0.9);
-        opacity: 0.9;
-    }
-}
-
-/* Leaflet Dark Theme Tile Inversion */
+/* Modo oscuro sobre OpenStreetMap en Leaflet */
 body.dark-theme .leaflet-tile-pane {
     filter: invert(90%) hue-rotate(180deg) brightness(85%) contrast(110%);
 }
 
-/* Ocultar atribución por defecto de Leaflet */
-.leaflet-control-attribution {
-    display: none !important;
+/* Reubicación de controles de zoom de Leaflet bajo la barra superior y chips de ruta */
+.leaflet-top.leaflet-right {
+    top: 148px;
+    right: 10px;
 }
+
+.leaflet-bar {
+    border: none !important;
+    border-radius: 12px !important;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15) !important;
+    overflow: hidden;
+}
+
+body.dark-theme .leaflet-bar a {
+    background-color: rgba(28, 31, 38, 0.95);
+    color: #ffffff;
+    border-bottom-color: rgba(255, 255, 255, 0.12);
+}
+
+/* Atribución visible de OpenStreetMap */
+.leaflet-control-attribution {
+    background-color: rgba(255, 255, 255, 0.85) !important;
+    color: #1f2937 !important;
+    font-size: 11px !important;
+    padding: 2px 6px !important;
+    border-top-right-radius: 6px;
+}
+
+.leaflet-control-attribution a {
+    color: #5b21b6 !important;
+    text-decoration: underline;
+}
+
+body.dark-theme .leaflet-control-attribution {
+    background-color: rgba(20, 22, 28, 0.85) !important;
+    color: #e5e7eb !important;
+}
+
+body.dark-theme .leaflet-control-attribution a {
+    color: #c084fc !important;
+}
+
+/* Popup de waypoint con botón para eliminar */
+.waypoint-popup {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    min-width: 96px;
+}
+
+.waypoint-remove-btn {
+    background-color: #ef4444;
+    color: #ffffff;
+    border: none;
+    border-radius: 6px;
+    padding: 5px 10px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+}
+

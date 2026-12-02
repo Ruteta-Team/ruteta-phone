@@ -19,30 +19,51 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.DirectionsWalk
+import androidx.compose.material.icons.automirrored.filled.Undo
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.ErrorOutline
+import androidx.compose.material.icons.filled.Hiking
 import androidx.compose.material.icons.filled.MyLocation
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Repeat
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -58,6 +79,8 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import cat.ruteta.phone.data.routing.RouteMetrics
+import cat.ruteta.phone.data.routing.RoutingProfile
 import cat.ruteta.phone.gps.GpsTrackingManager
 import cat.ruteta.phone.gps.LocationTrackingService
 import cat.ruteta.phone.gps.TrackingStatus
@@ -73,14 +96,21 @@ import kotlinx.coroutines.launch
 fun MapScreen(
     modifier: Modifier = Modifier,
     showTopBar: Boolean = true,
+    enableWaypointSelection: Boolean = true,
     routeViewModel: RouteViewModel = viewModel(),
 ) {
     val context = LocalContext.current
     val isDark = isSystemInDarkTheme()
+    val currentEnableWaypointSelection by rememberUpdatedState(enableWaypointSelection)
     val trackingStatus by GpsTrackingManager.status.collectAsStateWithLifecycle()
     val lastLocation by GpsTrackingManager.lastLocation.collectAsStateWithLifecycle()
     val waypoints by routeViewModel.waypoints.collectAsStateWithLifecycle()
     val routeGeoJson by routeViewModel.routeGeoJson.collectAsStateWithLifecycle()
+    val profile by routeViewModel.profile.collectAsStateWithLifecycle()
+    val roundTrip by routeViewModel.roundTrip.collectAsStateWithLifecycle()
+    val metrics by routeViewModel.metrics.collectAsStateWithLifecycle()
+    val isLoading by routeViewModel.isLoading.collectAsStateWithLifecycle()
+    val errorMessage by routeViewModel.errorMessage.collectAsStateWithLifecycle()
 
     var webViewRef by remember { mutableStateOf<WebView?>(null) }
     var isMapLoaded by remember { mutableStateOf(false) }
@@ -123,6 +153,16 @@ fun MapScreen(
         }
     }
 
+    // Sincronizar si el mapa permite edición de waypoints (ej. desactivado en RecordScreen)
+    LaunchedEffect(enableWaypointSelection, isMapLoaded) {
+        if (isMapLoaded) {
+            webViewRef?.evaluateJavascript(
+                "if (window.setWaypointSelectionEnabled) { window.setWaypointSelectionEnabled($enableWaypointSelection); }",
+                null,
+            )
+        }
+    }
+
     // Efecto reactivo: inyectar la ubicación al WebView en cuanto se recibe del GPS o el mapa termina de cargar
     LaunchedEffect(lastLocation, isMapLoaded) {
         lastLocation?.let { loc ->
@@ -157,20 +197,6 @@ fun MapScreen(
         }
     }
 
-    // Efecto reactivo temporal para pintar la ruta de prueba y waypoints en el mapa al cargar
-    LaunchedEffect(isMapLoaded) {
-        if (isMapLoaded) {
-            webViewRef?.evaluateJavascript(
-                "if (window.setRouteGeometry) { window.setRouteGeometry($sampleRouteGeoJson); }",
-                null,
-            )
-            webViewRef?.evaluateJavascript(
-                "if (window.setWaypoints) { window.setWaypoints($sampleWaypointsJson); }",
-                null,
-            )
-        }
-    }
-
     val isInspectionMode = LocalInspectionMode.current
 
     Box(
@@ -178,7 +204,7 @@ fun MapScreen(
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background),
     ) {
-        // 1. MAPA WEBVIEW (MapLibre + OpenStreetMap)
+        // 1. MAPA WEBVIEW (Leaflet + OpenStreetMap)
         if (isInspectionMode) {
             Box(
                 modifier = Modifier
@@ -187,7 +213,7 @@ fun MapScreen(
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
-                    text = "🗺️ Vista previa de Mapa (MapLibre OSM)",
+                    text = "🗺️ Vista previa de Mapa (Leaflet OSM)",
                     color = if (isDark) Color.White else Color.DarkGray,
                     fontWeight = FontWeight.Medium,
                 )
@@ -228,7 +254,11 @@ fun MapScreen(
                                     null,
                                 )
                                 evaluateJavascript(
-                                    "if (window.map && typeof window.map.resize === 'function') { window.map.resize(); }",
+                                    "if (window.setWaypointSelectionEnabled) { window.setWaypointSelectionEnabled($currentEnableWaypointSelection); }",
+                                    null,
+                                )
+                                evaluateJavascript(
+                                    "if (window.invalidateMapSize) { window.invalidateMapSize(); }",
                                     null,
                                 )
                                 lastLocation?.let { loc ->
@@ -260,10 +290,26 @@ fun MapScreen(
 
                         loadUrl("file:///android_asset/site/index.html")
                         addJavascriptInterface(
-                            MapJavaScriptBridge { lat, lng ->
-                                routeViewModel.addWaypoint(lat, lng)
-                                Log.d("RutetaMap", "Waypoint added via map click: lat=$lat, lng=$lng")
-                            },
+                            MapJavaScriptBridge(
+                                onMapClicked = { lat, lng ->
+                                    if (currentEnableWaypointSelection) {
+                                        routeViewModel.addWaypoint(lat, lng)
+                                        Log.d("RutetaMap", "Waypoint added via map click: lat=$lat, lng=$lng")
+                                    }
+                                },
+                                onWaypointMoved = { index, lat, lng ->
+                                    if (currentEnableWaypointSelection) {
+                                        routeViewModel.updateWaypoint(index, lat, lng)
+                                        Log.d("RutetaMap", "Waypoint $index moved: lat=$lat, lng=$lng")
+                                    }
+                                },
+                                onWaypointRemoved = { index ->
+                                    if (currentEnableWaypointSelection) {
+                                        routeViewModel.removeWaypoint(index)
+                                        Log.d("RutetaMap", "Waypoint $index removed via popup")
+                                    }
+                                },
+                            ),
                             "AndroidBridge"
                         )
                         webViewRef = this
@@ -273,100 +319,408 @@ fun MapScreen(
             )
         }
 
-        // 2. CABECERA SUPERIOR FLOTANTE (Opcional)
+        // 2. CABECERA SUPERIOR FLOTANTE + CHIPS DE PLANIFICACIÓN (Opcional)
         if (showTopBar) {
-            Surface(
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(top = 16.dp, start = 16.dp, end = 16.dp)
                     .align(Alignment.TopCenter),
-                shape = RoundedCornerShape(16.dp),
-                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
-                shadowElevation = 6.dp,
             ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
+                    shadowElevation = 6.dp,
                 ) {
-                    Column {
-                        Text(
-                            text = "Mapa de Rutas",
-                            fontSize = 18.sp,
-                            fontWeight = FontWeight.Bold,
-                            fontFamily = FontFamily.Serif,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                        Text(
-                            text = when (trackingStatus) {
-                                TrackingStatus.Tracking -> "● Ubicación en tiempo real"
-                                TrackingStatus.Paused -> "⏸ Seguimiento pausado"
-                                is TrackingStatus.Error -> "⚠️ ${(trackingStatus as TrackingStatus.Error).message}"
-                                TrackingStatus.Idle -> "Conectando GPS..."
-                            },
-                            fontSize = 12.sp,
-                            color = when (trackingStatus) {
-                                TrackingStatus.Tracking -> Color(0xFF10B981)
-                                TrackingStatus.Paused -> Color(0xFFF59E0B)
-                                is TrackingStatus.Error -> MaterialTheme.colorScheme.error
-                                TrackingStatus.Idle -> MaterialTheme.colorScheme.primary
-                            },
-                            fontWeight = FontWeight.Medium,
-                        )
-                    }
-
-                    // Indicador de coordenadas en tiempo real
-                    lastLocation?.let { loc ->
-                        Column(horizontalAlignment = Alignment.End) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Column {
                             Text(
-                                text = "%.4f, %.4f".format(loc.latitude, loc.longitude),
-                                fontSize = 12.sp,
+                                text = "Mapa de Rutas",
+                                fontSize = 18.sp,
                                 fontWeight = FontWeight.Bold,
+                                fontFamily = FontFamily.Serif,
                                 color = MaterialTheme.colorScheme.onSurface,
                             )
                             Text(
-                                text = "±%.1fm • %.0fm alt".format(loc.accuracy, loc.altitude),
-                                fontSize = 11.sp,
-                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                                text = when (trackingStatus) {
+                                    TrackingStatus.Tracking -> "● Ubicación en tiempo real"
+                                    TrackingStatus.Paused -> "⏸ Seguimiento pausado"
+                                    is TrackingStatus.Error -> "⚠️ ${(trackingStatus as TrackingStatus.Error).message}"
+                                    TrackingStatus.Idle -> "Conectando GPS..."
+                                },
+                                fontSize = 12.sp,
+                                color = when (trackingStatus) {
+                                    TrackingStatus.Tracking -> Color(0xFF10B981)
+                                    TrackingStatus.Paused -> Color(0xFFF59E0B)
+                                    is TrackingStatus.Error -> MaterialTheme.colorScheme.error
+                                    TrackingStatus.Idle -> MaterialTheme.colorScheme.primary
+                                },
+                                fontWeight = FontWeight.Medium,
+                            )
+                        }
+
+                        // Indicador de coordenadas en tiempo real
+                        lastLocation?.let { loc ->
+                            Column(horizontalAlignment = Alignment.End) {
+                                Text(
+                                    text = "%.4f, %.4f".format(loc.latitude, loc.longitude),
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                )
+                                Text(
+                                    text = "±%.1fm • %.0fm alt".format(loc.accuracy, loc.altitude),
+                                    fontSize = 11.sp,
+                                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                                )
+                            }
+                        }
+                    }
+                }
+
+                if (enableWaypointSelection) {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    RouteOptionsChipRow(
+                        profile = profile,
+                        roundTrip = roundTrip,
+                        onProfileSelected = routeViewModel::setProfile,
+                        onToggleRoundTrip = routeViewModel::toggleRoundTrip,
+                    )
+                }
+            }
+        }
+
+        // 3. BOTÓN FLOTANTE "MI UBICACIÓN" + PANEL DE PLANIFICACIÓN DE RUTA
+        val showPlanningCard = enableWaypointSelection &&
+            (waypoints.isNotEmpty() || isLoading || errorMessage != null)
+
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .align(Alignment.BottomCenter)
+                .padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
+            horizontalAlignment = Alignment.End,
+        ) {
+            FloatingActionButton(
+                onClick = {
+                    if (hasLocationPermission) {
+                        if (trackingStatus !is TrackingStatus.Tracking) {
+                            startTracking(context)
+                        }
+                        webViewRef?.evaluateJavascript(
+                            "if (window.centerOnUser) { window.centerOnUser(); }",
+                            null,
+                        )
+                    } else {
+                        requestLocationPermissions(permissionLauncher)
+                    }
+                },
+                containerColor = MaterialTheme.colorScheme.surface,
+                contentColor = MaterialTheme.colorScheme.primary,
+                shape = CircleShape,
+            ) {
+                Icon(
+                    imageVector = Icons.Default.MyLocation,
+                    contentDescription = "Ir a mi ubicación",
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(24.dp),
+                )
+            }
+
+            if (showPlanningCard) {
+                Spacer(modifier = Modifier.height(10.dp))
+                RoutePlanningCard(
+                    waypointCount = waypoints.size,
+                    roundTrip = roundTrip,
+                    metrics = metrics,
+                    isLoading = isLoading,
+                    errorMessage = errorMessage,
+                    onUndoWaypoint = routeViewModel::removeLastWaypoint,
+                    onClearRoute = routeViewModel::clearRoute,
+                    onRetry = routeViewModel::requestRoutePreview,
+                    onDismissError = routeViewModel::clearError,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun RouteOptionsChipRow(
+    profile: RoutingProfile,
+    roundTrip: Boolean,
+    onProfileSelected: (RoutingProfile) -> Unit,
+    onToggleRoundTrip: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        val chipColors = FilterChipDefaults.filterChipColors(
+            containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
+            selectedContainerColor = MaterialTheme.colorScheme.primary,
+            selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
+            selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimary,
+        )
+
+        FilterChip(
+            selected = profile == RoutingProfile.FOOT_WALKING,
+            onClick = { onProfileSelected(RoutingProfile.FOOT_WALKING) },
+            label = { Text(RoutingProfile.FOOT_WALKING.label, fontSize = 12.sp) },
+            leadingIcon = {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.DirectionsWalk,
+                    contentDescription = null,
+                    modifier = Modifier.size(16.dp),
+                )
+            },
+            colors = chipColors,
+            shape = RoundedCornerShape(50),
+        )
+
+        FilterChip(
+            selected = profile == RoutingProfile.FOOT_HIKING,
+            onClick = { onProfileSelected(RoutingProfile.FOOT_HIKING) },
+            label = { Text(RoutingProfile.FOOT_HIKING.label, fontSize = 12.sp) },
+            leadingIcon = {
+                Icon(
+                    imageVector = Icons.Default.Hiking,
+                    contentDescription = null,
+                    modifier = Modifier.size(16.dp),
+                )
+            },
+            colors = chipColors,
+            shape = RoundedCornerShape(50),
+        )
+
+        FilterChip(
+            selected = roundTrip,
+            onClick = onToggleRoundTrip,
+            label = { Text("Ida y vuelta", fontSize = 12.sp) },
+            leadingIcon = {
+                Icon(
+                    imageVector = Icons.Default.Repeat,
+                    contentDescription = null,
+                    modifier = Modifier.size(16.dp),
+                )
+            },
+            colors = chipColors,
+            shape = RoundedCornerShape(50),
+        )
+    }
+}
+
+@Composable
+private fun RoutePlanningCard(
+    waypointCount: Int,
+    roundTrip: Boolean,
+    metrics: RouteMetrics?,
+    isLoading: Boolean,
+    errorMessage: String?,
+    onUndoWaypoint: () -> Unit,
+    onClearRoute: () -> Unit,
+    onRetry: () -> Unit,
+    onDismissError: () -> Unit,
+) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f),
+        shadowElevation = 8.dp,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            if (errorMessage != null) {
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(10.dp),
+                    color = MaterialTheme.colorScheme.errorContainer,
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 10.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.ErrorOutline,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onErrorContainer,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = errorMessage,
+                            fontSize = 12.sp,
+                            color = MaterialTheme.colorScheme.onErrorContainer,
+                            modifier = Modifier.weight(1f),
+                        )
+                        if (waypointCount >= 2) {
+                            TextButton(onClick = onRetry) {
+                                Text("Reintentar", fontSize = 12.sp)
+                            }
+                        }
+                        IconButton(
+                            onClick = onDismissError,
+                            modifier = Modifier.size(28.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Close,
+                                contentDescription = "Cerrar aviso",
+                                tint = MaterialTheme.colorScheme.onErrorContainer,
+                                modifier = Modifier.size(16.dp),
                             )
                         }
                     }
                 }
             }
-        }
 
-        // 3. ÚNICO BOTÓN FLOTANTE "MI UBICACIÓN" (Abajo a la derecha)
-        FloatingActionButton(
-            onClick = {
-                if (hasLocationPermission) {
-                    if (trackingStatus !is TrackingStatus.Tracking) {
-                        startTracking(context)
-                    }
-                    webViewRef?.evaluateJavascript(
-                        "if (window.centerOnUser) { window.centerOnUser(); }",
-                        null,
+            if (isLoading) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(18.dp),
+                        strokeWidth = 2.dp,
                     )
-                } else {
-                    requestLocationPermissions(permissionLauncher)
+                    Text(
+                        text = "Calculando ruta peatonal...",
+                        fontSize = 13.sp,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
                 }
-            },
-            modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .padding(bottom = 28.dp, end = 20.dp),
-            containerColor = MaterialTheme.colorScheme.surface,
-            contentColor = MaterialTheme.colorScheme.primary,
-            shape = CircleShape,
-        ) {
-            Icon(
-                imageVector = Icons.Default.MyLocation,
-                contentDescription = "Ir a mi ubicación",
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(24.dp),
-            )
+            } else if (metrics != null) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    RouteMetricItem(
+                        label = "Distancia",
+                        value = formatDistance(metrics.distanceMeters),
+                    )
+                    RouteMetricItem(
+                        label = "Desnivel +",
+                        value = "${metrics.ascentMeters.toInt()} m",
+                    )
+                    RouteMetricItem(
+                        label = "Estimación",
+                        value = formatDuration(metrics.estimatedDurationSeconds),
+                    )
+                    RouteMetricItem(
+                        label = if (roundTrip) "Ida/vuelta" else "Modo",
+                        value = metrics.provider.uppercase(),
+                    )
+                }
+            } else if (waypointCount == 1 && errorMessage == null) {
+                Text(
+                    text = "Toca otro punto en el mapa para trazar la ruta.",
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f),
+                )
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Text(
+                    text = "$waypointCount ${if (waypointCount == 1) "punto" else "puntos"}",
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    OutlinedButton(
+                        onClick = onUndoWaypoint,
+                        enabled = waypointCount > 0,
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.Undo,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp),
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("Deshacer", fontSize = 12.sp)
+                    }
+
+                    OutlinedButton(
+                        onClick = onClearRoute,
+                        enabled = waypointCount > 0,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.DeleteOutline,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp),
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("Limpiar", fontSize = 12.sp)
+                    }
+
+                    IconButton(
+                        onClick = onRetry,
+                        enabled = waypointCount >= 2 && !isLoading,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Refresh,
+                            contentDescription = "Recalcular ruta",
+                        )
+                    }
+                }
+            }
         }
     }
+}
+
+@Composable
+private fun RouteMetricItem(label: String, value: String) {
+    Column {
+        Text(
+            text = label,
+            fontSize = 10.sp,
+            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f),
+        )
+        Text(
+            text = value,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+    }
+}
+
+private fun formatDistance(meters: Double): String =
+    if (meters >= 1000.0) {
+        "%.2f km".format(meters / 1000.0)
+    } else {
+        "%.0f m".format(meters)
+    }
+
+private fun formatDuration(seconds: Long): String {
+    val totalMinutes = (seconds / 60L).coerceAtLeast(1L)
+    val hours = totalMinutes / 60L
+    val minutes = totalMinutes % 60L
+    return if (hours > 0) "${hours}h ${minutes}m" else "$minutes min"
 }
 
 private fun requestLocationPermissions(
@@ -408,11 +762,31 @@ fun MapScreenPreview() {
     }
 }
 
-class MapJavaScriptBridge(private val onMapClicked: (Double, Double) -> Unit) {
+class MapJavaScriptBridge(
+    private val onMapClicked: (Double, Double) -> Unit,
+    private val onWaypointMoved: (Int, Double, Double) -> Unit,
+    private val onWaypointRemoved: (Int) -> Unit,
+) {
+    private val mainHandler = android.os.Handler(android.os.Looper.getMainLooper())
+
     @JavascriptInterface
     fun onMapClicked(lat: Double, lng: Double) {
-        android.os.Handler(android.os.Looper.getMainLooper()).post {
+        mainHandler.post {
             onMapClicked.invoke(lat, lng)
+        }
+    }
+
+    @JavascriptInterface
+    fun onWaypointMoved(index: Int, lat: Double, lng: Double) {
+        mainHandler.post {
+            onWaypointMoved.invoke(index, lat, lng)
+        }
+    }
+
+    @JavascriptInterface
+    fun onWaypointRemoved(index: Int) {
+        mainHandler.post {
+            onWaypointRemoved.invoke(index)
         }
     }
 }

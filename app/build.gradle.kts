@@ -31,6 +31,14 @@ dependencies {
     implementation(libs.androidx.credentials.playServicesAuth)
     implementation(libs.googleid)
     implementation(libs.kotlinx.coroutinesAndroid)
+
+    implementation(libs.retrofit)
+    implementation(libs.retrofit.converter.gson)
+    implementation(libs.okhttp.logging)
+    implementation(libs.gson)
+
+    testImplementation(libs.junit)
+    testImplementation(libs.kotlinx.coroutinesTest)
 }
 
 android {
