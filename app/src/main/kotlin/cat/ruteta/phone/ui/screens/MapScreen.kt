@@ -56,10 +56,12 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import cat.ruteta.phone.gps.GpsTrackingManager
 import cat.ruteta.phone.gps.LocationTrackingService
 import cat.ruteta.phone.gps.TrackingStatus
 import cat.ruteta.phone.ui.theme.RutetaTheme
+import cat.ruteta.phone.ui.viewmodel.RouteViewModel
 import com.google.android.gms.location.LocationServices
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -70,11 +72,14 @@ import kotlinx.coroutines.launch
 fun MapScreen(
     modifier: Modifier = Modifier,
     showTopBar: Boolean = true,
+    routeViewModel: RouteViewModel = viewModel(),
 ) {
     val context = LocalContext.current
     val isDark = isSystemInDarkTheme()
     val trackingStatus by GpsTrackingManager.status.collectAsStateWithLifecycle()
     val lastLocation by GpsTrackingManager.lastLocation.collectAsStateWithLifecycle()
+    val waypoints by routeViewModel.waypoints.collectAsStateWithLifecycle()
+    val routeGeoJson by routeViewModel.routeGeoJson.collectAsStateWithLifecycle()
 
     var webViewRef by remember { mutableStateOf<WebView?>(null) }
     var isMapLoaded by remember { mutableStateOf(false) }
@@ -127,29 +132,29 @@ fun MapScreen(
         }
     }
 
-    // --- DATOS DE PRUEBA TEMPORALES (Semana 2) ---
-    // Aquí se conectarán en el futuro los datos reales que devuelva el backend (Amos) / ORS
-    val sampleRouteGeoJson = """
-        {
-          "type": "Feature",
-          "geometry": {
-            "type": "LineString",
-            "coordinates": [
-              [2.6502, 39.5696],
-              [2.6530, 39.5710],
-              [2.6580, 39.5730],
-              [2.6620, 39.5700]
-            ]
-          }
-        }
-    """.trimIndent()
+    // --- INTEGRACIÓN REACTIVA (Semana 3): Waypoints y Geometría desde el RouteViewModel ---
+    val waypointsJson = remember(waypoints) {
+        waypoints.joinToString(prefix = "[", postfix = "]") { "[${it.longitude}, ${it.latitude}]" }
+    }
 
-    val sampleWaypointsJson = """
-        [
-          [2.6502, 39.5696],
-          [2.6620, 39.5700]
-        ]
-    """.trimIndent()
+    LaunchedEffect(waypointsJson, isMapLoaded) {
+        if (isMapLoaded) {
+            webViewRef?.evaluateJavascript(
+                "if (window.setWaypoints) { window.setWaypoints($waypointsJson); }",
+                null,
+            )
+        }
+    }
+
+    LaunchedEffect(routeGeoJson, isMapLoaded) {
+        if (isMapLoaded) {
+            val payload = routeGeoJson ?: "null"
+            webViewRef?.evaluateJavascript(
+                "if (window.setRouteGeometry) { window.setRouteGeometry($payload); }",
+                null,
+            )
+        }
+    }
 
     // Efecto reactivo temporal para pintar la ruta de prueba y waypoints en el mapa al cargar
     LaunchedEffect(isMapLoaded) {
