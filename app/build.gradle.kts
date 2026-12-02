@@ -13,7 +13,7 @@ kotlin {
     }
 }
 dependencies {
-    debugImplementation("com.google.android.gms:play-services-wearable:20.0.1")
+    implementation("com.google.android.gms:play-services-wearable:20.0.1")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.8.1")
 
     implementation(libs.androidx.activity.compose)
@@ -40,6 +40,7 @@ dependencies {
     implementation(libs.androidx.credentials.playServicesAuth)
     implementation(libs.googleid)
     implementation(libs.kotlinx.coroutinesAndroid)
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:${libs.versions.kotlinx.coroutines.get()}")
 }
 
 android {

@@ -22,12 +22,15 @@ sealed interface WearImportResult {
 data class WearAcknowledgment(val activityId: String, val schemaVersion: Int)
 
 internal class WearActivityImporter(private val database: RutetaRoomDb) {
-    suspend fun importCompleted(payload: String): WearImportResult {
+    /** Valida també l'UUID del transport abans d'obrir la transacció de Room. */
+    suspend fun importCompleted(payload: String, expectedActivityId: String? = null): WearImportResult {
         val imported = try {
             val root = Json.parseToJsonElement(payload).objectValue()
             val version = root.number("schemaVersion").int
             if (version != 1) return WearImportResult.UnsupportedVersion
-            readActivity(root)
+            readActivity(root).also {
+                require(expectedActivityId == null || it.activity.id == expectedActivityId)
+            }
         } catch (_: IllegalArgumentException) {
             return WearImportResult.InvalidPayload
         } catch (_: IllegalStateException) {
@@ -136,6 +139,6 @@ private fun JsonObject.nullableNumber(name: String): JsonPrimitive? =
 private fun JsonObject.nonNegative(name: String): Double? =
     nullableNumber(name)?.finite()?.also { require(it >= 0) }
 private fun JsonPrimitive.finite(): Double =
-    double.also { require(it.isFinite()) } + 0.0 // Normalize negative zero for SQLite comparisons.
+    double.also { require(it.isFinite()) } + 0.0 // Normalitza el zero negatiu per comparar amb SQLite.
 
 private val jsonNumber = Regex("""-?(0|[1-9][0-9]*)(\.[0-9]+)?([eE][+-]?[0-9]+)?""")

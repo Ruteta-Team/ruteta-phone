@@ -2,6 +2,7 @@ package cat.ruteta.phone.sync
 
 import android.util.Log
 import cat.ruteta.phone.data.ActivityEntity
+import cat.ruteta.phone.data.HeartRateSampleEntity
 import cat.ruteta.phone.data.TrackPointEntity
 import kotlinx.coroutines.delay
 import java.util.concurrent.ConcurrentHashMap
@@ -24,7 +25,12 @@ object FakeActivityUploader : ActivityUploader {
     /** Probabilidad de que el servidor guarde pero la respuesta se pierda (el caso que causa duplicados). */
     var lostResponseRate = 0.2
 
-    override suspend fun upload(activity: ActivityEntity, points: List<TrackPointEntity>): UploadResult {
+    override suspend fun upload(
+        activity: ActivityEntity,
+        points: List<TrackPointEntity>,
+        heartRateSamples: List<HeartRateSampleEntity>
+    ): UploadResult {
+        check(supports(activity.source)) { "El simulador no pot confirmar activitats del rellotge" }
         delay(500) // simula latencia
 
         if (Random.nextDouble() < networkFailureRate) {
