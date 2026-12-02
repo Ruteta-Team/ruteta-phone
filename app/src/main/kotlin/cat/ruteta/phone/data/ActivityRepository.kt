@@ -7,7 +7,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.util.UUID
 
-/** Punto de entrada a la cola local. Lo usan ActivityRecorder y, más adelante, el receptor de Wear OS. */
+/** Punt d'entrada a la cua local, compartit per la gravació del mòbil i la recepció de Wear OS. */
 class ActivityRepository(context: Context) {
 
     private val appContext = context.applicationContext
@@ -81,8 +81,8 @@ class ActivityRepository(context: Context) {
         }
     }
 
-    suspend fun importCompleted(payload: String): WearImportResult =
-        WearActivityImporter(database).importCompleted(payload).also {
+    suspend fun importCompleted(payload: String, expectedActivityId: String? = null): WearImportResult =
+        WearActivityImporter(database).importCompleted(payload, expectedActivityId).also {
             if (it is WearImportResult.Accepted) SyncScheduler.schedule(appContext)
         }
 }

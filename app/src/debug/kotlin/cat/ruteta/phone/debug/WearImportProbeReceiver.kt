@@ -57,6 +57,7 @@ class WearImportProbeReceiver : BroadcastReceiver() {
                     check(dao.getHeartRateSamples(ack.activityId).map { it.bpm } == listOf(142.0, 138.5))
                 }
                 Log.i("RutetaWearImport", "PASS: Room migration, durable v1 receipt, 4 GPS points, 2 segments, 2 pulse samples, safe retry and rejection")
+                WearReceiveChecks.verify(appContext)
             } catch (e: Exception) {
                 Log.e("RutetaWearImport", "FAIL", e)
             } finally {
