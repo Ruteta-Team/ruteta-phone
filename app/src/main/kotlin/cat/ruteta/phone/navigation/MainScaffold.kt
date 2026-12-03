@@ -1,5 +1,16 @@
 package cat.ruteta.phone.navigation
 
+import android.Manifest
+import android.content.Context
+import android.content.pm.PackageManager
+import android.os.Build
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.core.content.ContextCompat
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -213,11 +224,43 @@ fun MainScaffold(authViewModel: AuthViewModel = viewModel()) {
             }
             composable(BottomBarScreen.Grabar.route) {
                 val recorderState by ActivityRecorder.state.collectAsStateWithLifecycle()
+                // Antes de grabar (o reanudar) hace falta la ubicación precisa: con la
+                // aproximada, el filtro de 25 m descartaría todos los puntos.
+                var pendingType by rememberSaveable { mutableStateOf<String?>(null) }
+                val permissionLauncher = rememberLauncherForActivityResult(
+                    ActivityResultContracts.RequestMultiplePermissions()
+                ) {
+                    if (hasPermission(context, Manifest.permission.ACCESS_FINE_LOCATION)) {
+                        ActivityRecorder.start(context, pendingType)
+                    } else {
+                        Toast.makeText(
+                            context,
+                            "Para grabar hace falta el permiso de ubicación precisa",
+                            Toast.LENGTH_LONG,
+                        ).show()
+                    }
+                }
+                val startWithPermissions = { type: String? ->
+                    pendingType = type
+                    val needed = buildList {
+                        add(Manifest.permission.ACCESS_FINE_LOCATION)
+                        add(Manifest.permission.ACCESS_COARSE_LOCATION)
+                        // Sin este permiso (Android 13+) no se ve la notificación de grabación.
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                            add(Manifest.permission.POST_NOTIFICATIONS)
+                        }
+                    }
+                    if (needed.all { hasPermission(context, it) }) {
+                        ActivityRecorder.start(context, type)
+                    } else {
+                        permissionLauncher.launch(needed.toTypedArray())
+                    }
+                }
                 RecordScreen(
                     recorderState = recorderState,
-                    onStartRecording = { type -> ActivityRecorder.start(context, type.name) },
+                    onStartRecording = { type -> startWithPermissions(type.name) },
                     onPause = { ActivityRecorder.pause(context) },
-                    onResume = { ActivityRecorder.resume(context) },
+                    onResume = { startWithPermissions(null) },
                     onStop = { ActivityRecorder.stop(context) },
                 )
             }
@@ -266,3 +309,6 @@ fun RecordButtonIcon(modifier: Modifier = Modifier) {
         )
     }
 }
+
+private fun hasPermission(context: Context, permission: String): Boolean =
+    ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
