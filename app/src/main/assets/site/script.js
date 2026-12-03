@@ -172,7 +172,7 @@ window.clearRoute = function() {
     window.setWaypoints([]);
 };
 
-// --- NUEVO (Semana 3): Captura de clics en el mapa para añadir waypoints ---
+// Captura de clics en el mapa para añadir waypoints
 map.on('click', (e) => {
     if (!waypointSelectionEnabled) return;
     const lat = e.latlng.lat;

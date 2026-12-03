@@ -24,7 +24,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -43,6 +42,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import cat.ruteta.phone.auth.AuthEvent
 import cat.ruteta.phone.auth.AuthViewModel
+import cat.ruteta.phone.data.UserProfile
 import cat.ruteta.phone.ui.screens.FeedScreen
 import cat.ruteta.phone.ui.screens.MapScreen
 import cat.ruteta.phone.ui.screens.ProfileScreen
@@ -71,9 +71,13 @@ fun MainScaffold(authViewModel: AuthViewModel = viewModel()) {
     val context = LocalContext.current
     val uiState by authViewModel.uiState.collectAsStateWithLifecycle()
     val currentUser by authViewModel.currentUser.collectAsStateWithLifecycle()
-    val startDestination by produceState<String?>(initialValue = null) {
-        value = if (authViewModel.restoreSession()) BottomBarScreen.Feed.route else "welcome"
-    }
+    val activeUser = currentUser ?: UserProfile(
+        name = "Usuario Test",
+        username = "testuser",
+        email = "test@ruteta.cat",
+    )
+    // Bypass del login para pruebas directas en emulador/dispositivo (inicia directamente en el Mapa con waypoints)
+    val startDestination = BottomBarScreen.Mapas.route
     val snackbarHostState = remember { SnackbarHostState() }
 
     LaunchedEffect(uiState.error) {
@@ -173,37 +177,34 @@ fun MainScaffold(authViewModel: AuthViewModel = viewModel()) {
             }
         },
     ) { innerPadding ->
-        if (startDestination == null) {
-            Box(modifier = Modifier.padding(innerPadding))
-        } else {
-            NavHost(
-                navController = navController,
-                startDestination = startDestination!!,
-                modifier = Modifier.padding(innerPadding),
-            ) {
-                composable("welcome") {
-                    WelcomeScreen(
-                        onNavigateToLogin = { authViewModel.login(context) },
-                        onNavigateToRegister = { authViewModel.register(context) },
+        NavHost(
+            navController = navController,
+            startDestination = startDestination,
+            modifier = Modifier.padding(innerPadding),
+        ) {
+            composable("welcome") {
+                WelcomeScreen(
+                    onNavigateToLogin = { authViewModel.login(context) },
+                    onNavigateToRegister = { authViewModel.register(context) },
+                )
+            }
+            composable("register_username") {
+                val account = uiState.pendingAccount
+                if (account == null) {
+                    LaunchedEffect(Unit) {
+                        navController.navigate("welcome") {
+                            popUpTo("register_username") { inclusive = true }
+                        }
+                    }
+                } else {
+                    RegisterUsernameScreen(
+                        account = account,
+                        isLoading = uiState.isLoading,
+                        onBack = { navController.popBackStack() },
+                        onSignUp = authViewModel::completeRegistration,
                     )
                 }
-                composable("register_username") {
-                    val account = uiState.pendingAccount
-                    if (account == null) {
-                        LaunchedEffect(Unit) {
-                            navController.navigate("welcome") {
-                                popUpTo("register_username") { inclusive = true }
-                            }
-                        }
-                    } else {
-                        RegisterUsernameScreen(
-                            account = account,
-                            isLoading = uiState.isLoading,
-                            onBack = { navController.popBackStack() },
-                            onSignUp = authViewModel::completeRegistration,
-                        )
-                    }
-                }
+            }
             composable(BottomBarScreen.Feed.route) {
                 FeedScreen()
             }
@@ -217,21 +218,18 @@ fun MainScaffold(authViewModel: AuthViewModel = viewModel()) {
                 SearchScreen()
             }
             composable(BottomBarScreen.Perfil.route) {
-                currentUser?.let { user ->
-                    ProfileScreen(
-                        userProfile = user,
-                        onLogout = {
-                            authViewModel.logout()
-                            navController.navigate("welcome") {
-                                popUpTo(navController.graph.findStartDestination().id) { inclusive = true }
-                            }
-                        },
-                    )
-                }
+                ProfileScreen(
+                    userProfile = activeUser,
+                    onLogout = {
+                        authViewModel.logout()
+                        navController.navigate("welcome") {
+                            popUpTo(navController.graph.findStartDestination().id) { inclusive = true }
+                        }
+                    },
+                )
             }
         }
     }
-}
 
 }
 

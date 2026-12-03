@@ -89,7 +89,7 @@ class RouteViewModel(
         }
     }
 
-    // Cambiar perfil peatonal (foot-walking / foot-hiking)
+    // Cambiar perfil peatonal (a pie/senderismo)
     fun setProfile(newProfile: RoutingProfile) {
         if (_profile.value == newProfile) return
         _profile.value = newProfile

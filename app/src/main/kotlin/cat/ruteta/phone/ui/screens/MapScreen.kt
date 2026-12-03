@@ -80,6 +80,10 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import cat.ruteta.phone.data.routing.RouteMetrics
+import cat.ruteta.phone.data.routing.RoutePreviewException
+import cat.ruteta.phone.data.routing.RoutePreviewRequest
+import cat.ruteta.phone.data.routing.RoutePreviewResponse
+import cat.ruteta.phone.data.routing.RouteRepository
 import cat.ruteta.phone.data.routing.RoutingProfile
 import cat.ruteta.phone.gps.GpsTrackingManager
 import cat.ruteta.phone.gps.LocationTrackingService
@@ -97,7 +101,13 @@ fun MapScreen(
     modifier: Modifier = Modifier,
     showTopBar: Boolean = true,
     enableWaypointSelection: Boolean = true,
-    routeViewModel: RouteViewModel = viewModel(),
+    // Usar un RouteViewModel con un repositorio simulado cuando estamos en vista previa de Compose (LocalInspectionMode)
+    // para evitar la inicialización de RouteNetworkClient/OkHttpClient en el entorno Layoutlib del Preview.
+    routeViewModel: RouteViewModel = if (LocalInspectionMode.current) {
+        viewModel { RouteViewModel(repository = PreviewRouteRepository) }
+    } else {
+        viewModel()
+    },
 ) {
     val context = LocalContext.current
     val isDark = isSystemInDarkTheme()
@@ -752,6 +762,13 @@ private fun startTracking(context: Context) {
             action = LocationTrackingService.ACTION_START
         }
     )
+}
+
+// Repositorio de rutas simulado utilizado durante la inspección en vista previa de Compose
+private object PreviewRouteRepository : RouteRepository {
+    override suspend fun previewRoute(request: RoutePreviewRequest): Result<RoutePreviewResponse> {
+        return Result.failure(RoutePreviewException("Preview mode"))
+    }
 }
 
 @Preview(showBackground = true)

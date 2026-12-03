@@ -12,7 +12,7 @@ import retrofit2.http.POST
 import java.util.concurrent.TimeUnit
 
 interface RouteApiService {
-    @POST("api/routes/preview")
+    @POST("api/routes/preview") //Enviar al backend lista de puntos y perfil (a pie/senderismo)
     suspend fun previewRoute(
         @Body request: RoutePreviewRequest,
     ): Response<RoutePreviewResponse>
@@ -21,7 +21,7 @@ interface RouteApiService {
 object RouteNetworkClient {
 
     // URL base del backend ASP.NET Core en Azure (sin credenciales ORS en el cliente)
-    const val DEFAULT_BASE_URL = "https://ruteta.azurewebsites.net/"
+    const val DEFAULT_BASE_URL = "https://app-rutetapp-api-prd.azurewebsites.net/"
 
     val gson: Gson = GsonBuilder().create()
 
