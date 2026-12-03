@@ -28,6 +28,19 @@
             </intent-filter>
         </activity>
 
+        <!-- Entrada de Play Services: WearableListenerService valida el remitent IPC. -->
+        <service
+            android:name="cat.ruteta.phone.wear.WearActivityListenerService"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.google.android.gms.wearable.DATA_CHANGED" />
+                <data
+                    android:scheme="wear"
+                    android:host="*"
+                    android:pathPrefix="/ruteta/activities/v1/" />
+            </intent-filter>
+        </service>
+
         <service
             android:name="cat.ruteta.phone.gps.LocationTrackingService"
             android:foregroundServiceType="location"

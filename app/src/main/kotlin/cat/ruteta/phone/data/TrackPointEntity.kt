@@ -2,6 +2,7 @@ package cat.ruteta.phone.data
 
 import androidx.room.Entity
 import androidx.room.ForeignKey
+import androidx.room.ColumnInfo
 
 /** Un punto GPS del trazado. La clave (activityId, seq) hace que insertar
  *  el mismo punto dos veces no lo duplique. */
@@ -23,6 +24,7 @@ data class TrackPointEntity(
     val latitude: Double,
     val longitude: Double,
     val altitude: Double?,
-    val accuracy: Float?,
-    val time: Long
+    val accuracy: Double?,
+    val time: Long,
+    @ColumnInfo(defaultValue = "0") val segmentIndex: Int = 0
 )
