@@ -54,6 +54,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cat.ruteta.phone.gps.GpsTrackingManager
 import cat.ruteta.phone.gps.LocationTrackingService
 import cat.ruteta.phone.gps.TrackingStatus
+import cat.ruteta.phone.routes.RouteSelectionManager
 import cat.ruteta.phone.ui.theme.RutetaTheme
 import com.google.android.gms.location.LocationServices
 import kotlinx.coroutines.CoroutineScope
@@ -70,6 +71,7 @@ fun MapScreen(
     val isDark = isSystemInDarkTheme()
     val trackingStatus by GpsTrackingManager.status.collectAsStateWithLifecycle()
     val lastLocation by GpsTrackingManager.lastLocation.collectAsStateWithLifecycle()
+    val markedRoute by RouteSelectionManager.selected.collectAsStateWithLifecycle()
 
     var webViewRef by remember { mutableStateOf<WebView?>(null) }
     var isMapLoaded by remember { mutableStateOf(false) }
@@ -107,6 +109,23 @@ fun MapScreen(
         if (isMapLoaded) {
             webViewRef?.evaluateJavascript(
                 "if (window.setDarkMode) { window.setDarkMode($isDark); }",
+                null,
+            )
+        }
+    }
+
+    // Dibujar (o quitar) la ruta marcada para realizar
+    LaunchedEffect(markedRoute, isMapLoaded) {
+        if (!isMapLoaded) return@LaunchedEffect
+        val route = markedRoute
+        if (route == null) {
+            webViewRef?.evaluateJavascript("if (window.clearRoute) { window.clearRoute(); }", null)
+        } else {
+            val coords = route.points.joinToString(prefix = "[", postfix = "]", separator = ",") {
+                "[${it.lng},${it.lat}]"
+            }
+            webViewRef?.evaluateJavascript(
+                "if (window.showRoute) { window.showRoute($coords, '#7C3AED'); }",
                 null,
             )
         }
@@ -253,6 +272,18 @@ fun MapScreen(
                     }
                 }
             }
+        }
+
+        // 2b. TARJETA DE LA RUTA MARCADA (solo en la pestaña Mapas)
+        val route = markedRoute
+        if (showTopBar && route != null) {
+            MarkedRouteCard(
+                route = route,
+                onClear = RouteSelectionManager::clear,
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .padding(start = 20.dp, end = 96.dp, bottom = 28.dp),
+            )
         }
 
         // 3. ÚNICO BOTÓN FLOTANTE "MI UBICACIÓN" (Abajo a la derecha)

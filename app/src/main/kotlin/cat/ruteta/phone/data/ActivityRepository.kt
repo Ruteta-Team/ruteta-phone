@@ -73,6 +73,13 @@ class ActivityRepository(context: Context) {
         SyncScheduler.schedule(appContext)
     }
 
+    /** Borra una grabación sin terminar que el usuario ha descartado (los puntos se van por CASCADE). */
+    suspend fun discardRecording(activityId: String) {
+        if (dao.getActivity(activityId)?.syncStatus in setOf(SyncStatus.RECORDING, SyncStatus.PAUSED)) {
+            dao.deleteActivity(activityId)
+        }
+    }
+
     /**
      * Mete en la cola una actividad ya terminada que viene de fuera (el reloj).
      * Si llega dos veces con el mismo id, la segunda se ignora: no hay duplicados.

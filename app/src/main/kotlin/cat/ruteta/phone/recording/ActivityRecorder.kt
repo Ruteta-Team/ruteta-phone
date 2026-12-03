@@ -24,8 +24,9 @@ import kotlinx.coroutines.sync.withLock
 /** Estado de la grabación, para que la pantalla distinga grabando de pausa. */
 sealed interface RecorderState {
     data object Idle : RecorderState
-    data class Recording(val activityId: String) : RecorderState
-    data class Paused(val activityId: String) : RecorderState
+    /** activityType: CARRERA, EXCURSION o null (p. ej. Wear). Lo usa la UI para el título y las métricas. */
+    data class Recording(val activityId: String, val activityType: String? = null) : RecorderState
+    data class Paused(val activityId: String, val activityType: String? = null) : RecorderState
 }
 
 /**
@@ -83,10 +84,10 @@ object ActivityRecorder {
     fun start(context: Context, activityType: String? = null) = launchOp(context) { repository ->
         when (val s = _state.value) {
             is RecorderState.Recording -> return@launchOp
-            is RecorderState.Paused -> resumeLocked(context, repository, s.activityId)
+            is RecorderState.Paused -> resumeLocked(context, repository, s.activityId, s.activityType)
             RecorderState.Idle -> {
                 val id = repository.getOrStartRecording(activityType)
-                resumeLocked(context, repository, id)
+                resumeLocked(context, repository, id, activityType)
             }
         }
     }
@@ -98,14 +99,14 @@ object ActivityRecorder {
         collectJob = null
         LocationTrackingService.stopForegroundTracking(context)
         repository.pauseRecording(s.activityId)
-        _state.value = RecorderState.Paused(s.activityId)
+        _state.value = RecorderState.Paused(s.activityId, s.activityType)
         Log.i(TAG, "‖ Actividad ${s.activityId} en pausa")
     }
 
     /** Reanuda una grabación en pausa. */
     fun resume(context: Context) = launchOp(context) { repository ->
         val s = _state.value as? RecorderState.Paused ?: return@launchOp
-        resumeLocked(context, repository, s.activityId)
+        resumeLocked(context, repository, s.activityId, s.activityType)
     }
 
     /** Para la grabación (grabando o en pausa) y la deja en la cola. Si no tenía puntos, se descarta. */
@@ -123,6 +124,21 @@ object ActivityRecorder {
         Log.i(TAG, "■ Actividad $id terminada, en cola de subida")
     }
 
+    /** Descarta la grabación en curso (grabando o en pausa): se borra de Room y no se sube. */
+    fun discard(context: Context) = launchOp(context) { repository ->
+        val id = when (val s = _state.value) {
+            is RecorderState.Recording -> s.activityId
+            is RecorderState.Paused -> s.activityId
+            RecorderState.Idle -> return@launchOp
+        }
+        collectJob?.cancelAndJoin()
+        collectJob = null
+        LocationTrackingService.stopForegroundTracking(context)
+        repository.discardRecording(id)
+        _state.value = RecorderState.Idle
+        Log.i(TAG, "✕ Actividad $id descartada")
+    }
+
     /**
      * Al abrir la app: si quedó una grabación sin terminar (la app se cerró o el sistema
      * la mató), la recupera en PAUSA. No sigue grabando sola: el usuario decide si reanuda o para.
@@ -131,12 +147,17 @@ object ActivityRecorder {
         if (_state.value != RecorderState.Idle) return@launchOp
         val activity = repository.currentRecording() ?: return@launchOp
         repository.pauseRecording(activity.id)
-        _state.value = RecorderState.Paused(activity.id)
+        _state.value = RecorderState.Paused(activity.id, activity.activityType)
         Log.i(TAG, "↺ Recuperada la actividad ${activity.id} en pausa")
     }
 
     /** Pone la actividad en RECORDING y empieza a guardar puntos. Se llama con `ops` cogido. */
-    private suspend fun resumeLocked(context: Context, repository: ActivityRepository, id: String) {
+    private suspend fun resumeLocked(
+        context: Context,
+        repository: ActivityRepository,
+        id: String,
+        activityType: String?,
+    ) {
         ensureGpsRunning(context)
         repository.resumeRecording(id)
         collectJob = scope.launch {
@@ -145,7 +166,7 @@ object ActivityRecorder {
                 repository.addPoint(id, location)
             }
         }
-        _state.value = RecorderState.Recording(id)
+        _state.value = RecorderState.Recording(id, activityType)
         Log.i(TAG, "● Grabando actividad $id")
     }
 

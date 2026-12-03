@@ -49,6 +49,8 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import cat.ruteta.phone.data.UserProfile
+import cat.ruteta.phone.record.toSummary
+import cat.ruteta.phone.routes.toDetail
 import cat.ruteta.phone.ui.components.ActivityType
 import cat.ruteta.phone.ui.theme.DarkCardBackground
 import cat.ruteta.phone.ui.theme.DarkCardBorder
@@ -140,6 +142,8 @@ fun ProfileScreen(
     var selectedTab by remember { mutableStateOf(ProfileTabType.ACTIVIDADES) }
     var showMenu by remember { mutableStateOf(false) }
     var showLogoutDialog by remember { mutableStateOf(false) }
+    var openedActivity by remember { mutableStateOf<FeedPostItem?>(null) }
+    var openedRoute by remember { mutableStateOf<UserRouteItem?>(null) }
 
     val name = userProfile.name
     val username = userProfile.handle
@@ -150,8 +154,9 @@ fun ProfileScreen(
         .joinToString("")
         .uppercase()
 
+    Box(modifier = modifier.fillMaxSize()) {
     LazyColumn(
-        modifier = modifier
+        modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
             .padding(horizontal = 20.dp, vertical = 16.dp),
@@ -311,14 +316,32 @@ fun ProfileScreen(
 
             // Lista de actividades del usuario (mismo diseño que en Feed)
             items(sampleUserActivities, key = { it.id }) { activity ->
-                FeedPostCard(post = activity, isDark = isDark)
+                FeedPostCard(post = activity, isDark = isDark, onClick = { openedActivity = activity })
             }
         } else {
             // Pestaña de Rutas creadas por el usuario
             items(sampleUserRoutes, key = { it.id }) { route ->
-                UserRouteCard(route = route, isDark = isDark)
+                UserRouteCard(route = route, isDark = isDark, onClick = { openedRoute = route })
             }
         }
+    }
+
+    // Pantalla de ruta por encima del perfil
+    openedRoute?.let { route ->
+        RouteDetailScreen(
+            route = route.toDetail(),
+            onBack = { openedRoute = null },
+            isDark = isDark,
+        )
+    }
+    }
+
+    openedActivity?.let { activity ->
+        ActivitySummarySheet(
+            summary = activity.toSummary(),
+            onDismiss = { openedActivity = null },
+            isDark = isDark,
+        )
     }
 
     // Diálogo emergente de confirmación de cierre de sesión
@@ -409,6 +432,7 @@ fun ProfileTabsSegment(
 fun UserRouteCard(
     route: UserRouteItem,
     isDark: Boolean,
+    onClick: () -> Unit = {},
 ) {
     val cardBg = if (isDark) DarkCardBackground else LightCardBackground
     val cardBorder = if (isDark) DarkCardBorder else LightCardBorder
@@ -416,6 +440,7 @@ fun UserRouteCard(
     val activeBg = if (isDark) DarkPurplePrimary else PurpleDarkPill
 
     Card(
+        onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = cardBg),
         shape = RoundedCornerShape(20.dp),
@@ -466,7 +491,7 @@ fun UserRouteCard(
             Spacer(modifier = Modifier.height(14.dp))
 
             Surface(
-                onClick = { },
+                onClick = onClick,
                 modifier = Modifier.fillMaxWidth(),
                 shape = CircleShape,
                 color = activeBg,
@@ -484,7 +509,7 @@ fun UserRouteCard(
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = "Ver ruta en el mapa",
+                        text = "Ver ruta",
                         color = Color.White,
                         fontWeight = FontWeight.Bold,
                         fontSize = 14.sp,
