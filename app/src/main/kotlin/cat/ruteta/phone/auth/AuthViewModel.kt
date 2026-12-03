@@ -7,9 +7,9 @@ import androidx.lifecycle.viewModelScope
 import cat.ruteta.phone.R
 import cat.ruteta.phone.auth.GoogleAuthClient
 import cat.ruteta.phone.auth.UsernameRules
+import cat.ruteta.phone.data.RutetaApi
+import cat.ruteta.phone.data.SesionStore
 import cat.ruteta.phone.data.UserProfile
-import cat.ruteta.phone.data.UserRepository
-import cat.ruteta.phone.data.LocalUserRepository
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -34,7 +34,9 @@ sealed interface AuthEvent {
 
 class AuthViewModel(application: Application) : AndroidViewModel(application) {
 
-    private val repository: UserRepository = LocalUserRepository(application)
+    // Quién está registrado lo decide la API de Ruteta; en el móvil solo se guarda la sesión.
+    private val api = RutetaApi()
+    private val sesiones = SesionStore(application)
     private val googleAuth = GoogleAuthClient(
         context = application,
         serverClientId = application.getString(R.string.google_web_client_id),
@@ -52,7 +54,7 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
     /** Recupera la sesión guardada. Devuelve `true` si hay un usuario con sesión iniciada. */
     suspend fun restoreSession(): Boolean {
         if (_currentUser.value == null) {
-            _currentUser.value = repository.getSession()
+            _currentUser.value = sesiones.perfil()
         }
         return _currentUser.value != null
     }
@@ -62,32 +64,39 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     /**
-     * INICIAR SESIÓN: elige cuenta de Google y solo entra si ya está registrada.
-     * Si no lo está, muestra un error.
+     * INICIAR SESIÓN: elige cuenta de Google y solo entra si ya está registrada en Ruteta.
+     * Si no lo está, muestra un aviso.
      */
     fun login(activityContext: Context) = withGoogleAccount(activityContext) { account ->
-        val user = repository.findByEmail(account.email)
-        if (user == null) {
-            fail("Esta cuenta de Google (${account.email}) aún no está registrada. Regístrate primero.")
-        } else {
-            startSession(user)
+        when (val r = api.iniciarSesionConGoogle(account.idToken, crearCuenta = false)) {
+            is RutetaApi.Resultado.Correcto -> entrar(r.valor.first, r.valor.second)
+            is RutetaApi.Resultado.Error ->
+                if (r.codigo == "CUENTA_NO_REGISTRADA") {
+                    fail("Esta cuenta de Google (${account.email}) aún no está registrada. Regístrate primero.")
+                } else {
+                    fail(r.mensaje)
+                }
         }
     }
 
     /**
-     * REGISTRO, paso 1: elige cuenta de Google. Si es nueva pasamos a pedir el nombre de
-     * usuario; si ya estaba registrada, error.
+     * REGISTRO, paso 1: elige cuenta de Google. Si ya estaba registrada entra directamente;
+     * si es nueva, pasa a pedir el nombre de usuario.
      */
     fun register(activityContext: Context) = withGoogleAccount(activityContext) { account ->
-        if (repository.findByEmail(account.email) != null) {
-            fail("Esta cuenta de Google (${account.email}) ya está registrada. Inicia sesión.")
-        } else {
-            _uiState.update { it.copy(isLoading = false, pendingAccount = account) }
-            _events.send(AuthEvent.GoToUsername)
+        when (val r = api.iniciarSesionConGoogle(account.idToken, crearCuenta = false)) {
+            is RutetaApi.Resultado.Correcto -> entrar(r.valor.first, r.valor.second)
+            is RutetaApi.Resultado.Error ->
+                if (r.codigo == "CUENTA_NO_REGISTRADA") {
+                    _uiState.update { it.copy(isLoading = false, pendingAccount = account) }
+                    _events.send(AuthEvent.GoToUsername)
+                } else {
+                    fail(r.mensaje)
+                }
         }
     }
 
-    /** REGISTRO, paso 2: valida el nombre de usuario y crea la cuenta. */
+    /** REGISTRO, paso 2: valida el nombre de usuario y crea la cuenta en Ruteta. */
     fun completeRegistration(rawUsername: String) {
         val account = _uiState.value.pendingAccount ?: return
         if (_uiState.value.isLoading) return
@@ -100,21 +109,26 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
 
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, error = null) }
-            if (repository.isUsernameTaken(username)) {
-                fail("Ese nombre de usuario ya está en uso. Prueba con otro.")
-                return@launch
+            when (val r = api.iniciarSesionConGoogle(account.idToken, crearCuenta = true, nombreUsuario = username)) {
+                is RutetaApi.Resultado.Correcto -> entrar(r.valor.first, r.valor.second)
+                is RutetaApi.Resultado.Error -> when (r.codigo) {
+                    "NOMBRE_USUARIO_EN_USO" -> fail("Ese nombre de usuario ya está en uso. Prueba con otro.")
+                    // El token de Google dura una hora: si ha caducado, hay que volver a elegir la cuenta.
+                    "TOKEN_GOOGLE_NO_VALIDO" -> fail("Ha pasado demasiado tiempo. Vuelve a elegir tu cuenta de Google.")
+                    else -> fail(r.mensaje)
+                }
             }
-            val user = UserProfile(name = account.name, username = username, email = account.email)
-            repository.register(user)
-            startSession(user)
         }
     }
 
     fun logout() {
+        val tokenRenovacion = sesiones.tokenRenovacion()
         _currentUser.value = null
         _uiState.update { AuthUiState() }
         viewModelScope.launch {
-            repository.clearSession()
+            // Anula la sesión también en la API, para que el token guardado deje de valer.
+            tokenRenovacion?.let { api.cerrarSesion(it) }
+            sesiones.borrar()
             googleAuth.clearState()
         }
     }
@@ -136,8 +150,9 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    private suspend fun startSession(user: UserProfile) {
-        repository.saveSession(user.email)
+    private suspend fun entrar(sesion: RutetaApi.Sesion, perfil: RutetaApi.Perfil) {
+        val user = UserProfile(name = perfil.nombreCompleto, username = perfil.nombreUsuario, email = perfil.email)
+        sesiones.guardar(sesion, user)
         _currentUser.value = user
         _uiState.update { it.copy(isLoading = false, error = null) }
         _events.send(AuthEvent.GoToProfile)
