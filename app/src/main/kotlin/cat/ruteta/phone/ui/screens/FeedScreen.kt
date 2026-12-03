@@ -52,6 +52,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import cat.ruteta.phone.record.toSummary
 import cat.ruteta.phone.ui.components.ActivityType
 import cat.ruteta.phone.ui.components.HikerIcon
 import cat.ruteta.phone.ui.components.RunnerIcon
@@ -115,6 +116,9 @@ fun FeedScreen(
     posts: List<FeedPostItem> = sampleFeedPosts,
     isDark: Boolean = isSystemInDarkTheme(),
 ) {
+    // Publicación abierta: al pulsar una tarjeta sale su resumen en una hoja inferior
+    var selectedPost by remember { mutableStateOf<FeedPostItem?>(null) }
+
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -131,9 +135,17 @@ fun FeedScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             items(posts, key = { it.id }) { post ->
-                FeedPostCard(post = post, isDark = isDark)
+                FeedPostCard(post = post, isDark = isDark, onClick = { selectedPost = post })
             }
         }
+    }
+
+    selectedPost?.let { post ->
+        ActivitySummarySheet(
+            summary = post.toSummary(),
+            onDismiss = { selectedPost = null },
+            isDark = isDark,
+        )
     }
 }
 
@@ -183,6 +195,7 @@ fun FeedHeader(isDark: Boolean) {
 fun FeedPostCard(
     post: FeedPostItem,
     isDark: Boolean,
+    onClick: () -> Unit = {},
 ) {
     val cardBg = if (isDark) DarkCardBackground else LightCardBackground
     val cardBorder = if (isDark) DarkCardBorder else LightCardBorder
@@ -193,6 +206,7 @@ fun FeedPostCard(
     var likesCount by remember { mutableIntStateOf(post.likesCount) }
 
     Card(
+        onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = cardBg),
         shape = RoundedCornerShape(24.dp),

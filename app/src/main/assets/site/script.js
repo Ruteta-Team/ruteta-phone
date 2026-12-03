@@ -207,3 +207,87 @@ window.centerOnUser = function() {
         map.flyTo({ center: coords, zoom: 16, essential: true });
     }
 };
+
+
+// ---------------------------------------------------------------------------------------------
+// Ruta marcada para realizar (la dibuja Android con window.showRoute / window.clearRoute)
+// ---------------------------------------------------------------------------------------------
+const ROUTE_SOURCE_ID = 'marked-route-source';
+let pendingRoute = null;
+let routeStartMarker = null;
+let routeEndMarker = null;
+
+function routeDot(color) {
+    const el = document.createElement('div');
+    el.style.width = '16px';
+    el.style.height = '16px';
+    el.style.borderRadius = '50%';
+    el.style.backgroundColor = color;
+    el.style.border = '3px solid #FFFFFF';
+    el.style.boxShadow = '0 0 6px rgba(0, 0, 0, 0.4)';
+    return el;
+}
+
+function removeRouteFromMap() {
+    ['marked-route-line', 'marked-route-casing'].forEach((id) => {
+        if (map.getLayer(id)) map.removeLayer(id);
+    });
+    if (map.getSource(ROUTE_SOURCE_ID)) map.removeSource(ROUTE_SOURCE_ID);
+    if (routeStartMarker) { routeStartMarker.remove(); routeStartMarker = null; }
+    if (routeEndMarker) { routeEndMarker.remove(); routeEndMarker = null; }
+}
+
+function drawRoute(coords, color) {
+    removeRouteFromMap();
+    if (!coords || coords.length < 2) return;
+
+    map.addSource(ROUTE_SOURCE_ID, {
+        type: 'geojson',
+        data: { type: 'Feature', geometry: { type: 'LineString', coordinates: coords } }
+    });
+    // Borde blanco debajo para que destaque sobre cualquier fondo del mapa
+    map.addLayer({
+        id: 'marked-route-casing',
+        type: 'line',
+        source: ROUTE_SOURCE_ID,
+        layout: { 'line-join': 'round', 'line-cap': 'round' },
+        paint: { 'line-color': '#FFFFFF', 'line-width': 9, 'line-opacity': 0.9 }
+    });
+    map.addLayer({
+        id: 'marked-route-line',
+        type: 'line',
+        source: ROUTE_SOURCE_ID,
+        layout: { 'line-join': 'round', 'line-cap': 'round' },
+        paint: { 'line-color': color || '#7C3AED', 'line-width': 5 }
+    });
+
+    routeStartMarker = new maplibregl.Marker({ element: routeDot('#FFFFFF') }).setLngLat(coords[0]).addTo(map);
+    routeEndMarker = new maplibregl.Marker({ element: routeDot('#FF5252') }).setLngLat(coords[coords.length - 1]).addTo(map);
+
+    const bounds = coords.reduce(
+        (b, c) => b.extend(c),
+        new maplibregl.LngLatBounds(coords[0], coords[0])
+    );
+    isUserDraggingMap = true; // que el GPS no nos devuelva al usuario justo después
+    map.fitBounds(bounds, { padding: { top: 110, bottom: 160, left: 40, right: 40 }, duration: 800 });
+}
+
+window.showRoute = function(coords, color) {
+    if (!mapLoaded) {
+        pendingRoute = { coords, color };
+        return;
+    }
+    drawRoute(coords, color);
+};
+
+window.clearRoute = function() {
+    pendingRoute = null;
+    if (mapLoaded) removeRouteFromMap();
+};
+
+map.on('load', () => {
+    if (pendingRoute) {
+        drawRoute(pendingRoute.coords, pendingRoute.color);
+        pendingRoute = null;
+    }
+});
