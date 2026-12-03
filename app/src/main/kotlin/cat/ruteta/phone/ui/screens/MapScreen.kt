@@ -88,6 +88,7 @@ import cat.ruteta.phone.data.routing.RoutingProfile
 import cat.ruteta.phone.gps.GpsTrackingManager
 import cat.ruteta.phone.gps.LocationTrackingService
 import cat.ruteta.phone.gps.TrackingStatus
+import cat.ruteta.phone.routes.RouteSelectionManager
 import cat.ruteta.phone.ui.theme.RutetaTheme
 import cat.ruteta.phone.ui.viewmodel.RouteViewModel
 import com.google.android.gms.location.LocationServices
@@ -121,6 +122,7 @@ fun MapScreen(
     val metrics by routeViewModel.metrics.collectAsStateWithLifecycle()
     val isLoading by routeViewModel.isLoading.collectAsStateWithLifecycle()
     val errorMessage by routeViewModel.errorMessage.collectAsStateWithLifecycle()
+    val markedRoute by RouteSelectionManager.selected.collectAsStateWithLifecycle()
 
     var webViewRef by remember { mutableStateOf<WebView?>(null) }
     var isMapLoaded by remember { mutableStateOf(false) }
@@ -168,6 +170,23 @@ fun MapScreen(
         if (isMapLoaded) {
             webViewRef?.evaluateJavascript(
                 "if (window.setWaypointSelectionEnabled) { window.setWaypointSelectionEnabled($enableWaypointSelection); }",
+                null,
+            )
+        }
+    }
+
+    // Dibujar (o quitar) la ruta marcada para realizar
+    LaunchedEffect(markedRoute, isMapLoaded) {
+        if (!isMapLoaded) return@LaunchedEffect
+        val route = markedRoute
+        if (route == null) {
+            webViewRef?.evaluateJavascript("if (window.clearRoute) { window.clearRoute(); }", null)
+        } else {
+            val coords = route.points.joinToString(prefix = "[", postfix = "]", separator = ",") {
+                "[${it.lng},${it.lat}]"
+            }
+            webViewRef?.evaluateJavascript(
+                "if (window.showRoute) { window.showRoute($coords, '#7C3AED'); }",
                 null,
             )
         }

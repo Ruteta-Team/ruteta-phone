@@ -1,0 +1,326 @@
+package cat.ruteta.phone.ui.screens
+
+import android.content.res.Configuration
+import androidx.compose.foundation.background
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.LocalFireDepartment
+import androidx.compose.material.icons.filled.Speed
+import androidx.compose.material.icons.filled.Terrain
+import androidx.compose.material.icons.filled.Timer
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import cat.ruteta.phone.record.ActivitySummary
+import cat.ruteta.phone.record.toSummary
+import cat.ruteta.phone.ui.components.ActivityType
+import cat.ruteta.phone.ui.components.HikerIcon
+import cat.ruteta.phone.ui.components.RouteSketch
+import cat.ruteta.phone.ui.components.RunnerIcon
+import cat.ruteta.phone.ui.theme.DarkCardBackground
+import cat.ruteta.phone.ui.theme.DarkPurplePrimary
+import cat.ruteta.phone.ui.theme.LightCardBackground
+import cat.ruteta.phone.ui.theme.MapRouteDark
+import cat.ruteta.phone.ui.theme.MapRouteLight
+import cat.ruteta.phone.ui.theme.PurpleDarkPill
+import cat.ruteta.phone.ui.theme.PurplePrimary
+import cat.ruteta.phone.ui.theme.RutetaTheme
+
+/**
+ * Resumen de una actividad en una hoja inferior: al pulsar una tarjeta del Feed (o del Perfil)
+ * sale "un poco" (media pantalla) y se puede arrastrar hacia arriba para verla entera.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ActivitySummarySheet(
+    summary: ActivitySummary,
+    onDismiss: () -> Unit,
+    isDark: Boolean = isSystemInDarkTheme(),
+) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false),
+        containerColor = if (isDark) DarkCardBackground else LightCardBackground,
+    ) {
+        ActivitySummaryContent(
+            summary = summary,
+            isDark = isDark,
+            modifier = Modifier
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 32.dp),
+        )
+    }
+}
+
+/** Contenido del resumen. Se reutiliza en la hoja del Feed y en la pantalla final de grabación. */
+@Composable
+fun ActivitySummaryContent(
+    summary: ActivitySummary,
+    isDark: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val pillBg = if (isDark) DarkPurplePrimary else PurpleDarkPill
+    val routeColor = if (isDark) MapRouteDark else MapRouteLight
+
+    Column(modifier = modifier.fillMaxWidth()) {
+        // Cabecera: icono de tipo + título + autor y fecha
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                modifier = Modifier.size(44.dp).clip(CircleShape).background(pillBg),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (summary.type == ActivityType.CARRERA) {
+                    RunnerIcon(tint = Color.White, modifier = Modifier.size(26.dp))
+                } else {
+                    HikerIcon(tint = Color.White, modifier = Modifier.size(26.dp))
+                }
+            }
+            Spacer(Modifier.width(12.dp))
+            Column {
+                Text(
+                    text = summary.title,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 20.sp,
+                    color = MaterialTheme.colorScheme.onBackground,
+                )
+                Text(
+                    text = "${summary.authorName} · ${summary.whenLabel}",
+                    fontSize = 13.sp,
+                    color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f),
+                )
+            }
+        }
+
+        Spacer(Modifier.height(16.dp))
+
+        // Mapa: el trazado real si lo hay; si no, el mapa de muestra del Feed
+        if (summary.points.size >= 2) {
+            RouteSketch(
+                points = summary.points,
+                routeColor = routeColor,
+                modifier = Modifier.fillMaxWidth().height(170.dp),
+            )
+        } else {
+            FeedMapSnippet(routeColor = routeColor)
+        }
+
+        Spacer(Modifier.height(20.dp))
+
+        // Distancia destacada
+        Text(
+            text = "Distancia",
+            fontSize = 13.sp,
+            color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f),
+        )
+        Text(
+            text = summary.distance,
+            fontWeight = FontWeight.Bold,
+            fontSize = 40.sp,
+            color = MaterialTheme.colorScheme.onBackground,
+        )
+
+        Spacer(Modifier.height(16.dp))
+
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            SummaryStat("Tiempo", summary.duration, Icons.Default.Timer, pillBg, Modifier.weight(1f))
+            SummaryStat("Ritmo medio", summary.pace, Icons.Default.Speed, pillBg, Modifier.weight(1f))
+        }
+        Spacer(Modifier.height(12.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            SummaryStat("Desnivel", summary.elevation, Icons.Default.Terrain, pillBg, Modifier.weight(1f))
+            SummaryStat("Calorías (est.)", summary.calories, Icons.Default.LocalFireDepartment, pillBg, Modifier.weight(1f))
+        }
+
+        // Parciales por kilómetro
+        if (summary.splits.isNotEmpty()) {
+            Spacer(Modifier.height(24.dp))
+            Text(
+                text = "Parciales",
+                fontWeight = FontWeight.Bold,
+                fontSize = 18.sp,
+                color = MaterialTheme.colorScheme.onBackground,
+            )
+            Spacer(Modifier.height(10.dp))
+            summary.splits.forEach { split ->
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = "${split.km}",
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 14.sp,
+                        color = MaterialTheme.colorScheme.onBackground,
+                        modifier = Modifier.width(28.dp),
+                    )
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(10.dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.onBackground.copy(alpha = 0.08f)),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxHeight()
+                                .fillMaxWidth(split.fraction.coerceIn(0.05f, 1f))
+                                .clip(CircleShape)
+                                .background(pillBg),
+                        )
+                    }
+                    Text(
+                        text = split.pace,
+                        fontSize = 13.sp,
+                        color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.8f),
+                        modifier = Modifier.width(84.dp).padding(start = 12.dp),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SummaryStat(
+    title: String,
+    value: String,
+    icon: ImageVector,
+    tint: Color,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier
+            .clip(RoundedCornerShape(16.dp))
+            .background(MaterialTheme.colorScheme.onBackground.copy(alpha = 0.05f))
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(22.dp))
+        Spacer(Modifier.width(10.dp))
+        Column {
+            Text(
+                text = title,
+                fontSize = 12.sp,
+                color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f),
+            )
+            Text(
+                text = value,
+                fontWeight = FontWeight.Bold,
+                fontSize = 17.sp,
+                color = MaterialTheme.colorScheme.onBackground,
+            )
+        }
+    }
+}
+
+/**
+ * Pantalla a pantalla completa que sale al pulsar FINALIZAR en la grabación:
+ * revisar el resumen y elegir si se guarda o se descarta.
+ */
+@Composable
+fun FinishedActivityScreen(
+    summary: ActivitySummary,
+    modifier: Modifier = Modifier,
+    isDark: Boolean = isSystemInDarkTheme(),
+    onSave: () -> Unit = {},
+    onDiscard: () -> Unit = {},
+) {
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+            .padding(horizontal = 20.dp, vertical = 16.dp),
+    ) {
+        Text(
+            text = "Resumen de la actividad",
+            fontSize = 28.sp,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onBackground,
+        )
+        Spacer(Modifier.height(16.dp))
+
+        ActivitySummaryContent(
+            summary = summary,
+            isDark = isDark,
+            modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()),
+        )
+
+        Spacer(Modifier.height(12.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            OutlinedButton(
+                onClick = onDiscard,
+                modifier = Modifier.weight(1f).height(56.dp),
+                shape = MaterialTheme.shapes.medium,
+            ) {
+                Text("DESCARTAR", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground)
+            }
+            Button(
+                onClick = onSave,
+                modifier = Modifier.weight(1f).height(56.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
+                shape = MaterialTheme.shapes.medium,
+            ) {
+                Text("GUARDAR", fontWeight = FontWeight.Bold, color = Color.White)
+            }
+        }
+    }
+}
+
+@Preview(name = "Resumen · claro", showBackground = true)
+@Composable
+fun ActivitySummaryContentLightPreview() {
+    RutetaTheme(darkTheme = false) {
+        ActivitySummaryContent(
+            summary = sampleFeedPosts.first().toSummary(),
+            isDark = false,
+            modifier = Modifier.padding(20.dp),
+        )
+    }
+}
+
+@Preview(name = "Resumen · oscuro", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+fun ActivitySummaryContentDarkPreview() {
+    RutetaTheme(darkTheme = true) {
+        Box(Modifier.background(MaterialTheme.colorScheme.background)) {
+            ActivitySummaryContent(
+                summary = sampleFeedPosts.last().toSummary(),
+                isDark = true,
+                modifier = Modifier.padding(20.dp),
+            )
+        }
+    }
+}

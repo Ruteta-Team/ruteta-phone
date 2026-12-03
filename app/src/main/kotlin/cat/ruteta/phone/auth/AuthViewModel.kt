@@ -2,6 +2,7 @@ package cat.ruteta.phone.auth
 
 import android.app.Application
 import android.content.Context
+import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import cat.ruteta.phone.R
@@ -18,6 +19,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlin.coroutines.cancellation.CancellationException
 
 data class AuthUiState(
     val isLoading: Boolean = false,
@@ -128,10 +130,18 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
         if (_uiState.value.isLoading) return
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, error = null) }
-            when (val result = googleAuth.signIn(activityContext)) {
-                is GoogleAuthResult.Success -> onAccount(result.account)
-                GoogleAuthResult.Cancelled -> _uiState.update { it.copy(isLoading = false) }
-                is GoogleAuthResult.Failure -> fail(result.message)
+            try {
+                when (val result = googleAuth.signIn(activityContext)) {
+                    is GoogleAuthResult.Success -> onAccount(result.account)
+                    GoogleAuthResult.Cancelled -> _uiState.update { it.copy(isLoading = false) }
+                    is GoogleAuthResult.Failure -> fail(result.message)
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // Que nunca se quede el estado en "cargando" ni se pierda el error.
+                Log.e("AuthViewModel", "Fallo inesperado en login/registro", e)
+                fail("Error inesperado: ${e.message ?: e.javaClass.simpleName}")
             }
         }
     }

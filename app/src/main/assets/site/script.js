@@ -181,4 +181,3 @@ map.on('click', (e) => {
         window.AndroidBridge.onMapClicked(lat, lng);
     }
 });
-
