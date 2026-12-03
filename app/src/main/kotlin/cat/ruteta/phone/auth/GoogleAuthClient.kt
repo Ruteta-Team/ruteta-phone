@@ -21,6 +21,8 @@ import kotlin.coroutines.cancellation.CancellationException
 data class GoogleAccount(
     val email: String,
     val name: String,
+    /** Token de Google que se envía a la API de Ruteta para entrar o registrarse. Caduca a la hora. */
+    val idToken: String,
 )
 
 sealed interface GoogleAuthResult {
@@ -41,8 +43,8 @@ sealed interface GoogleAuthResult {
  * `filterByAuthorizedAccounts = true`, solo saldrían cuentas ya usadas en la app y
  * no se podría registrar a nadie nuevo.
  *
- * Quién está "registrado" y quién no lo decide [cat.ruteta.phone.data.UserRepository],
- * no Google.
+ * Quién está "registrado" y quién no lo decide la API de Ruteta
+ * ([cat.ruteta.phone.data.RutetaApi]), no Google.
  */
 class GoogleAuthClient(
     context: Context,
@@ -128,7 +130,7 @@ class GoogleAuthClient(
                 ?: listOfNotNull(google.givenName, google.familyName).joinToString(" ").trim()
                     .ifBlank { email.substringBefore('@') }
 
-            GoogleAuthResult.Success(GoogleAccount(email = email, name = name))
+            GoogleAuthResult.Success(GoogleAccount(email = email, name = name, idToken = google.idToken))
         } catch (e: GoogleIdTokenParsingException) {
             Log.e(TAG, "Token de Google inválido", e)
             GoogleAuthResult.Failure("No se pudo leer la respuesta de Google.")

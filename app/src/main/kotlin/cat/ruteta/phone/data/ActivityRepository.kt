@@ -7,11 +7,12 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.util.UUID
 
-/** Punto de entrada a la cola local. Lo usan ActivityRecorder y, más adelante, el receptor de Wear OS. */
+/** Punt d'entrada a la cua local, compartit per la gravació del mòbil i la recepció de Wear OS. */
 class ActivityRepository(context: Context) {
 
     private val appContext = context.applicationContext
-    private val dao = RutetaRoomDb.get(appContext).activityDao()
+    private val database = RutetaRoomDb.get(appContext)
+    private val dao = database.activityDao()
     private val pointLock = Mutex() // evita que dos puntos simultáneos cojan el mismo seq
 
     /** Devuelve la actividad sin terminar (en pausa o porque la app se cerró) o crea una nueva. */
@@ -55,7 +56,7 @@ class ActivityRepository(context: Context) {
                     latitude = location.latitude,
                     longitude = location.longitude,
                     altitude = if (location.hasAltitude()) location.altitude else null,
-                    accuracy = if (location.hasAccuracy()) location.accuracy else null,
+                    accuracy = if (location.hasAccuracy()) location.accuracy.toDouble() else null,
                     time = location.time
                 )
             )
@@ -73,37 +74,8 @@ class ActivityRepository(context: Context) {
         SyncScheduler.schedule(appContext)
     }
 
-    /** Borra una grabación sin terminar que el usuario ha descartado (los puntos se van por CASCADE). */
-    suspend fun discardRecording(activityId: String) {
-        if (dao.getActivity(activityId)?.syncStatus in setOf(SyncStatus.RECORDING, SyncStatus.PAUSED)) {
-            dao.deleteActivity(activityId)
+    suspend fun importCompleted(payload: String, expectedActivityId: String? = null): WearImportResult =
+        WearActivityImporter(database).importCompleted(payload, expectedActivityId).also {
+            if (it is WearImportResult.Accepted) SyncScheduler.schedule(appContext)
         }
-    }
-
-    /**
-     * Mete en la cola una actividad ya terminada que viene de fuera (el reloj).
-     * Si llega dos veces con el mismo id, la segunda se ignora: no hay duplicados.
-     * TODO: adaptar los parámetros al formato que se acuerde con Xesc.
-     */
-    suspend fun importCompleted(
-        id: String,
-        source: ActivitySource,
-        startedAt: Long,
-        endedAt: Long,
-        points: List<TrackPointEntity>,
-        activityType: String? = null
-    ) {
-        dao.insertCompleted(
-            ActivityEntity(
-                id = id,
-                source = source,
-                activityType = activityType,
-                startedAt = startedAt,
-                endedAt = endedAt,
-                syncStatus = SyncStatus.PENDING
-            ),
-            points.map { it.copy(activityId = id) }
-        )
-        SyncScheduler.schedule(appContext)
-    }
 }
