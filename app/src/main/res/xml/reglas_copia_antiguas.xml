@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Copias de seguridad en Android 11 o anterior: la sesión de Ruteta (tokens) no sale del móvil. -->
+<full-backup-content>
+    <exclude domain="sharedpref" path="ruteta_sesion.xml" />
+</full-backup-content>
