@@ -1,5 +1,10 @@
 package cat.ruteta.phone.navigation
 
+import android.Manifest
+import android.os.Build
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -24,8 +29,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -63,6 +71,10 @@ sealed class BottomBarScreen(val route: String, val title: String, val icon: Ima
     object Buscar : BottomBarScreen("buscar", "Buscar", Icons.Default.Search)
     object Perfil : BottomBarScreen("profile", "Perfil", Icons.Default.Person)
 }
+
+private fun hasPermission(context: android.content.Context, permission: String): Boolean =
+    androidx.core.content.ContextCompat.checkSelfPermission(context, permission) ==
+        android.content.pm.PackageManager.PERMISSION_GRANTED
 
 @Composable
 fun MainScaffold(authViewModel: AuthViewModel = viewModel()) {
@@ -213,11 +225,40 @@ fun MainScaffold(authViewModel: AuthViewModel = viewModel()) {
                 }
                 composable(BottomBarScreen.Grabar.route) {
                     val recorderState by ActivityRecorder.state.collectAsStateWithLifecycle()
+                    var pendingType by rememberSaveable { mutableStateOf<String?>(null) }
+                    val permissionLauncher = rememberLauncherForActivityResult(
+                        ActivityResultContracts.RequestMultiplePermissions()
+                    ) {
+                        if (hasPermission(context, Manifest.permission.ACCESS_FINE_LOCATION)) {
+                            ActivityRecorder.start(context, pendingType)
+                        } else {
+                            Toast.makeText(
+                                context,
+                                "Para grabar hace falta el permiso de ubicación precisa",
+                                Toast.LENGTH_LONG,
+                            ).show()
+                        }
+                    }
+                    val startWithPermissions = { type: String? ->
+                        pendingType = type
+                        val needed = buildList {
+                            add(Manifest.permission.ACCESS_FINE_LOCATION)
+                            add(Manifest.permission.ACCESS_COARSE_LOCATION)
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                add(Manifest.permission.POST_NOTIFICATIONS)
+                            }
+                        }
+                        if (needed.all { hasPermission(context, it) }) {
+                            ActivityRecorder.start(context, type)
+                        } else {
+                            permissionLauncher.launch(needed.toTypedArray())
+                        }
+                    }
                     RecordScreen(
                         recorderState = recorderState,
-                        onStartRecording = { type -> ActivityRecorder.start(context, type.name) },
+                        onStartRecording = { type -> startWithPermissions(type.name) },
                         onPause = { ActivityRecorder.pause(context) },
-                        onResume = { ActivityRecorder.resume(context) },
+                        onResume = { startWithPermissions(null) },
                         onStop = { ActivityRecorder.stop(context) },
                     )
                 }
@@ -249,7 +290,6 @@ fun RecordButtonIcon(modifier: Modifier = Modifier) {
         val outerRadius = size.width * 0.38f
         val innerRadius = size.width * 0.12f
 
-            // Anillo exterior oscuro
         drawCircle(
             color = Color(0xFF111111),
             radius = outerRadius,
@@ -257,7 +297,6 @@ fun RecordButtonIcon(modifier: Modifier = Modifier) {
             style = Stroke(width = 2.5.dp.toPx()),
         )
 
-            // Punto central oscuro
         drawCircle(
             color = Color(0xFF111111),
             radius = innerRadius,
