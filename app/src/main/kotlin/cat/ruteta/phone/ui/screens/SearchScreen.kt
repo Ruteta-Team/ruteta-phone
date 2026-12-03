@@ -48,6 +48,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import cat.ruteta.phone.routes.toDetail
 import cat.ruteta.phone.ui.theme.DarkCardBackground
 import cat.ruteta.phone.ui.theme.DarkCardBorder
 import cat.ruteta.phone.ui.theme.DarkPurplePrimary
@@ -141,6 +142,7 @@ fun SearchScreen(
 ) {
     var searchQuery by remember { mutableStateOf("") }
     var selectedTab by remember { mutableStateOf(SearchTabType.USUARIOS) }
+    var openedRoute by remember { mutableStateOf<UserRouteItem?>(null) }
 
     val filteredUsers = remember(searchQuery) {
         if (searchQuery.isBlank()) sampleUsers
@@ -157,8 +159,9 @@ fun SearchScreen(
         }
     }
 
+    Box(modifier = modifier.fillMaxSize()) {
     Column(
-        modifier = modifier
+        modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
             .padding(horizontal = 20.dp, vertical = 16.dp),
@@ -212,11 +215,21 @@ fun SearchScreen(
                     }
                 } else {
                     items(filteredRoutes, key = { it.id }) { route ->
-                        UserRouteCard(route = route, isDark = isDark)
+                        UserRouteCard(route = route, isDark = isDark, onClick = { openedRoute = route })
                     }
                 }
             }
         }
+    }
+
+    // Pantalla de ruta por encima de la búsqueda
+    openedRoute?.let { route ->
+        RouteDetailScreen(
+            route = route.toDetail(),
+            onBack = { openedRoute = null },
+            isDark = isDark,
+        )
+    }
     }
 }
 

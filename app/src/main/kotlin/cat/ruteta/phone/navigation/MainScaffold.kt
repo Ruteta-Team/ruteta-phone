@@ -54,6 +54,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import cat.ruteta.phone.auth.AuthEvent
 import cat.ruteta.phone.auth.AuthViewModel
+import cat.ruteta.phone.record.RecordingManager
 import cat.ruteta.phone.recording.ActivityRecorder
 import cat.ruteta.phone.ui.screens.FeedScreen
 import cat.ruteta.phone.ui.screens.MapScreen

@@ -7,10 +7,13 @@ import cat.ruteta.phone.navigation.MainScaffold
 import cat.ruteta.phone.recording.ActivityRecorder
 import cat.ruteta.phone.sync.SyncScheduler
 import cat.ruteta.phone.ui.theme.RutetaTheme
+import cat.ruteta.phone.wear.WearReceiveScheduler
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Recupera també DataItems idèntics que no hagin generat un esdeveniment nou.
+        WearReceiveScheduler.schedule(this)
         // Reintenta subir lo que quedara pendiente de otras sesiones.
         SyncScheduler.schedule(this)
         // Si la app se cerró en mitad de una grabación, la recupera en pausa.

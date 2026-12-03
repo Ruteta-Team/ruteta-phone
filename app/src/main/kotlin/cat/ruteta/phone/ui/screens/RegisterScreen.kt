@@ -149,6 +149,6 @@ fun RegisterUsernameScreen(
 @Composable
 fun RegisterUsernameScreenPreview() {
     RutetaTheme {
-        RegisterUsernameScreen(account = GoogleAccount(email = "edu@gmail.com", name = "Edu Aguiló"))
+        RegisterUsernameScreen(account = GoogleAccount(email = "edu@gmail.com", name = "Edu Aguiló", idToken = ""))
     }
 }
