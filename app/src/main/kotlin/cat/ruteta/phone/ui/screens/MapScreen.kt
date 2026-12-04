@@ -79,7 +79,10 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import cat.ruteta.phone.data.SesionStore
+import cat.ruteta.phone.data.routing.RemoteRouteRepository
 import cat.ruteta.phone.data.routing.RouteMetrics
+import cat.ruteta.phone.data.routing.RouteNetworkClient
 import cat.ruteta.phone.data.routing.RoutePreviewException
 import cat.ruteta.phone.data.routing.RoutePreviewRequest
 import cat.ruteta.phone.data.routing.RoutePreviewResponse
@@ -107,7 +110,10 @@ fun MapScreen(
     routeViewModel: RouteViewModel = if (LocalInspectionMode.current) {
         viewModel { RouteViewModel(repository = PreviewRouteRepository) }
     } else {
-        viewModel()
+        val context = LocalContext.current
+        viewModel {
+            RouteViewModel(RemoteRouteRepository(RouteNetworkClient.create(SesionStore(context))))
+        }
     },
 ) {
     val context = LocalContext.current

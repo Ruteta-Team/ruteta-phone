@@ -14,7 +14,7 @@ interface RouteRepository {
 class RoutePreviewException(message: String) : Exception(message)
 
 class RemoteRouteRepository(
-    private val apiService: RouteApiService = RouteNetworkClient.apiService,
+    private val apiService: RouteApiService,
 ) : RouteRepository {
 
     override suspend fun previewRoute(request: RoutePreviewRequest): Result<RoutePreviewResponse> =

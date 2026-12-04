@@ -1,5 +1,7 @@
 package cat.ruteta.phone.data.routing
 
+import cat.ruteta.phone.data.AutenticacionRuteta
+import cat.ruteta.phone.data.SesionStore
 import com.google.gson.Gson
 import com.google.gson.GsonBuilder
 import okhttp3.OkHttpClient
@@ -36,12 +38,17 @@ object RouteNetworkClient {
         .addInterceptor(loggingInterceptor)
         .build()
 
-    fun create(baseUrl: String = DEFAULT_BASE_URL): RouteApiService = Retrofit.Builder()
-        .baseUrl(baseUrl)
-        .client(okHttpClient)
-        .addConverterFactory(GsonConverterFactory.create(gson))
-        .build()
-        .create(RouteApiService::class.java)
-
-    val apiService: RouteApiService by lazy { create() }
+    fun create(sesion: SesionStore, baseUrl: String = DEFAULT_BASE_URL): RouteApiService {
+        val autenticacion = AutenticacionRuteta(sesion)
+        val cliente = okHttpClient.newBuilder()
+            .addInterceptor(autenticacion)
+            .authenticator(autenticacion)
+            .build()
+        return Retrofit.Builder()
+            .baseUrl(baseUrl)
+            .client(cliente)
+            .addConverterFactory(GsonConverterFactory.create(gson))
+            .build()
+            .create(RouteApiService::class.java)
+    }
 }

@@ -2,7 +2,6 @@ package cat.ruteta.phone.ui.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import cat.ruteta.phone.data.routing.RemoteRouteRepository
 import cat.ruteta.phone.data.routing.RouteMetrics
 import cat.ruteta.phone.data.routing.RouteNetworkClient
 import cat.ruteta.phone.data.routing.RoutePreviewRequest
@@ -22,8 +21,6 @@ data class LatLng(val latitude: Double, val longitude: Double)
 class RouteViewModel(
     private val repository: RouteRepository,
 ) : ViewModel() {
-
-    constructor() : this(RemoteRouteRepository())
 
     // Lista reactiva de waypoints seleccionados para la ruta
     private val _waypoints = MutableStateFlow<List<LatLng>>(emptyList())
