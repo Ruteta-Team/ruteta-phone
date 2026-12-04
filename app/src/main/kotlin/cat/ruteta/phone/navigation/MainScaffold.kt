@@ -51,6 +51,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import cat.ruteta.phone.auth.AuthEvent
 import cat.ruteta.phone.auth.AuthViewModel
+import cat.ruteta.phone.record.RecordingManager
 import cat.ruteta.phone.recording.ActivityRecorder
 import cat.ruteta.phone.ui.screens.FeedScreen
 import cat.ruteta.phone.ui.screens.MapScreen
@@ -224,7 +225,6 @@ fun MainScaffold(authViewModel: AuthViewModel = viewModel()) {
                     MapScreen()
                 }
                 composable(BottomBarScreen.Grabar.route) {
-                    val recorderState by ActivityRecorder.state.collectAsStateWithLifecycle()
                     var pendingType by rememberSaveable { mutableStateOf<String?>(null) }
                     val permissionLauncher = rememberLauncherForActivityResult(
                         ActivityResultContracts.RequestMultiplePermissions()
@@ -255,11 +255,12 @@ fun MainScaffold(authViewModel: AuthViewModel = viewModel()) {
                         }
                     }
                     RecordScreen(
-                        recorderState = recorderState,
                         onStartRecording = { type -> startWithPermissions(type.name) },
                         onPause = { ActivityRecorder.pause(context) },
                         onResume = { startWithPermissions(null) },
-                        onStop = { ActivityRecorder.stop(context) },
+                        onFinish = { RecordingManager.finish(context) },
+                        onSave = { RecordingManager.save(context) },
+                        onDiscard = { RecordingManager.discard(context) },
                     )
                 }
                 composable(BottomBarScreen.Buscar.route) {
