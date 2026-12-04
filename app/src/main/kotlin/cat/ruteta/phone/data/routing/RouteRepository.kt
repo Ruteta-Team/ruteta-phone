@@ -1,5 +1,6 @@
 package cat.ruteta.phone.data.routing
 
+import com.google.gson.JsonParser
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.IOException
@@ -31,10 +32,18 @@ class RemoteRouteRepository(
                         Result.success(body)
                     }
                 } else {
-                    val errorMsg = when (response.code()) {
-                        400, 404, 422 -> "No se encontró un camino peatonal válido entre los puntos."
-                        429 -> "Límite de consultas de ruta alcanzado. Inténtalo en unos segundos."
-                        502, 503, 504 -> "El servicio de rutas no está disponible temporalmente."
+                    val errorBodyText = response.errorBody()?.string()
+                    val errorJson = errorBodyText?.let { texto ->
+                        runCatching { JsonParser.parseString(texto).asJsonObject }.getOrNull()
+                    }
+                    val codigo = errorJson?.get("codigo")?.takeUnless { it.isJsonNull }?.asString
+
+                    val errorMsg = when {
+                        response.code() == 401 -> "Tu sesión ha caducado. Vuelve a iniciar sesión."
+                        codigo == "RUTA_NO_ENCONTRADA" -> "No hay un camino a pie entre los puntos. Mueve los que estén lejos de un camino."
+                        codigo == "RUTA_DEMASIADO_LARGA" -> "La ruta es demasiado larga. Acórtala."
+                        response.code() == 429 -> "Demasiadas rutas seguidas. Espera unos segundos."
+                        response.code() in 500..599 -> "El servicio de rutas no está disponible. Inténtalo más tarde."
                         else -> "Error al calcular la ruta (HTTP ${response.code()})."
                     }
                     Result.failure(RoutePreviewException(errorMsg))

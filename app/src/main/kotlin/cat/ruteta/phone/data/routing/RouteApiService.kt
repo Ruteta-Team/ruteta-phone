@@ -12,7 +12,7 @@ import retrofit2.http.POST
 import java.util.concurrent.TimeUnit
 
 interface RouteApiService {
-    @POST("api/routes/preview") //Enviar al backend lista de puntos y perfil (a pie/senderismo)
+    @POST("api/v1/routes/preview") // Enviar al backend lista de puntos y perfil (a pie/senderismo)
     suspend fun previewRoute(
         @Body request: RoutePreviewRequest,
     ): Response<RoutePreviewResponse>
