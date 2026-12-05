@@ -45,6 +45,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -78,6 +79,7 @@ fun RouteDetailScreen(
 ) {
     BackHandler(onBack = onBack)
 
+    val context = LocalContext.current
     val selected by RouteSelectionManager.selected.collectAsStateWithLifecycle()
     val isMarked = selected?.id == route.id
     val accent = if (isDark) DarkPurplePrimary else PurpleDarkPill
@@ -205,7 +207,7 @@ fun RouteDetailScreen(
             Column(Modifier.padding(horizontal = 20.dp, vertical = 14.dp)) {
                 if (!isMarked) {
                     Button(
-                        onClick = { RouteSelectionManager.select(route) },
+                        onClick = { RouteSelectionManager.select(route, context) },
                         modifier = Modifier.fillMaxWidth().height(56.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
                         shape = MaterialTheme.shapes.medium,
@@ -236,7 +238,7 @@ fun RouteDetailScreen(
                             Text("RUTA MARCADA", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = Color.White)
                         }
                         OutlinedButton(
-                            onClick = { RouteSelectionManager.clear() },
+                            onClick = { RouteSelectionManager.clear(context) },
                             modifier = Modifier.weight(1f).height(56.dp),
                             shape = MaterialTheme.shapes.medium,
                         ) {

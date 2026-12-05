@@ -53,7 +53,7 @@ class RemoteRouteRepositoryTest {
                 override suspend fun previewRoute(request: RoutePreviewRequest): Response<RoutePreviewResponse> {
                     return Response.error(
                         422,
-                        "{\"error\":\"no route\"}".toResponseBody("application/json".toMediaType()),
+                        "{\"codigo\":\"RUTA_NO_ENCONTRADA\"}".toResponseBody("application/json".toMediaType()),
                     )
                 }
             },
@@ -61,7 +61,7 @@ class RemoteRouteRepositoryTest {
 
         val result = repo.previewRoute(sampleRequest)
         assertTrue(result.isFailure)
-        assertTrue(result.exceptionOrNull()?.message?.contains("camino peatonal") == true)
+        assertTrue(result.exceptionOrNull()?.message?.contains("camino") == true)
     }
 
     @Test

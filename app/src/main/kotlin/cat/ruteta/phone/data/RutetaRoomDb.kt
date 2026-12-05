@@ -16,12 +16,18 @@ import androidx.sqlite.db.SupportSQLiteDatabase
  * través de la API. Los campos de aquí se adaptan al contrato que se acuerde con él.
  */
 @Database(
-    entities = [ActivityEntity::class, TrackPointEntity::class, HeartRateSampleEntity::class],
-    version = 2,
+    entities = [
+        ActivityEntity::class,
+        TrackPointEntity::class,
+        HeartRateSampleEntity::class,
+        SavedRouteEntity::class
+    ],
+    version = 3,
     exportSchema = false
 )
 abstract class RutetaRoomDb : RoomDatabase() {
     abstract fun activityDao(): ActivityDao
+    abstract fun savedRouteDao(): SavedRouteDao
 
     companion object {
         internal val MIGRATION_1_2 = object : Migration(1, 2) {
@@ -44,6 +50,32 @@ abstract class RutetaRoomDb : RoomDatabase() {
             }
         }
 
+        internal val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `saved_routes` (
+                        `id` TEXT NOT NULL,
+                        `title` TEXT NOT NULL,
+                        `description` TEXT,
+                        `distanceMeters` REAL NOT NULL,
+                        `ascentMeters` REAL NOT NULL,
+                        `estimatedDurationSeconds` INTEGER NOT NULL,
+                        `difficulty` TEXT NOT NULL,
+                        `profile` TEXT NOT NULL,
+                        `geoJsonGeometry` TEXT NOT NULL,
+                        `elevationProfileJson` TEXT,
+                        `waypointsJson` TEXT,
+                        `isDownloadedOffline` INTEGER NOT NULL DEFAULT 1,
+                        `createdAt` INTEGER NOT NULL,
+                        `updatedAt` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+            }
+        }
+
         @Volatile private var instance: RutetaRoomDb? = null
 
         fun get(context: Context): RutetaRoomDb =
@@ -52,7 +84,7 @@ abstract class RutetaRoomDb : RoomDatabase() {
                     context.applicationContext,
                     RutetaRoomDb::class.java,
                     "ruteta_room.db"
-                ).addMigrations(MIGRATION_1_2).build().also { instance = it }
+                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3).build().also { instance = it }
             }
     }
 }
