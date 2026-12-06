@@ -40,6 +40,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.DirectionsWalk
 import androidx.compose.material.icons.automirrored.filled.Undo
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.ErrorOutline
@@ -47,6 +48,7 @@ import androidx.compose.material.icons.filled.Hiking
 import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Repeat
+import androidx.compose.material.icons.filled.Save
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
@@ -63,6 +65,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -88,10 +91,12 @@ import cat.ruteta.phone.data.routing.RoutePreviewRequest
 import cat.ruteta.phone.data.routing.RoutePreviewResponse
 import cat.ruteta.phone.data.routing.RouteRepository
 import cat.ruteta.phone.data.routing.RoutingProfile
+import cat.ruteta.phone.data.routing.SavedRouteRepository
 import cat.ruteta.phone.gps.GpsTrackingManager
 import cat.ruteta.phone.gps.LocationTrackingService
 import cat.ruteta.phone.gps.TrackingStatus
 import cat.ruteta.phone.routes.RouteSelectionManager
+import cat.ruteta.phone.routes.toEntity
 import cat.ruteta.phone.ui.theme.RutetaTheme
 import cat.ruteta.phone.ui.viewmodel.RouteViewModel
 import com.google.android.gms.location.LocationServices
@@ -129,6 +134,45 @@ fun MapScreen(
     val isLoading by routeViewModel.isLoading.collectAsStateWithLifecycle()
     val errorMessage by routeViewModel.errorMessage.collectAsStateWithLifecycle()
     val markedRoute by RouteSelectionManager.selected.collectAsStateWithLifecycle()
+
+    val coroutineScope = rememberCoroutineScope()
+    var isSavedLocally by remember { mutableStateOf(false) }
+
+    LaunchedEffect(waypoints, profile, roundTrip) {
+        isSavedLocally = false
+    }
+
+    val handleSaveRoute: () -> Unit = {
+        val currentMetrics = metrics
+        val currentGeoJson = routeGeoJson
+        if (currentMetrics != null && !currentGeoJson.isNullOrBlank() && waypoints.size >= 2) {
+            coroutineScope.launch {
+                runCatching {
+                    val routeId = "route_calc_${System.currentTimeMillis()}"
+                    val waypointsList = waypoints.map { cat.ruteta.phone.routes.LatLng(it.latitude, it.longitude) }
+                    val distKm = currentMetrics.distanceMeters / 1000.0
+                    val distStr = if (distKm >= 1.0) String.format(java.util.Locale.ROOT, "%.1f km", distKm) else "${currentMetrics.distanceMeters.toInt()} m"
+                    val detail = cat.ruteta.phone.routes.RouteDetail(
+                        id = routeId,
+                        title = "Ruta ${if (profile == RoutingProfile.FOOT_HIKING) "Senderismo" else "A pie"} (${waypointsList.size} pts)",
+                        distance = distStr,
+                        elevation = "+${currentMetrics.ascentMeters.toInt()} m",
+                        duration = "${currentMetrics.estimatedDurationSeconds / 60} min",
+                        difficulty = if (currentMetrics.ascentMeters > 300) "Difícil" else if (currentMetrics.ascentMeters > 100) "Moderada" else "Fácil",
+                        description = "Ruta trazada manualmente en el mapa.",
+                        points = waypointsList,
+                        elevationProfile = emptyList()
+                    )
+                    val repo = SavedRouteRepository.create(context)
+                    repo.saveRoute(detail.toEntity(profile = profile.apiValue))
+                    isSavedLocally = true
+                    android.widget.Toast.makeText(context, "Ruta guardada en el teléfono para uso offline", android.widget.Toast.LENGTH_SHORT).show()
+                }.onFailure { error ->
+                    android.widget.Toast.makeText(context, "Error al guardar la ruta: ${error.message}", android.widget.Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+    }
 
     var webViewRef by remember { mutableStateOf<WebView?>(null) }
     var isMapLoaded by remember { mutableStateOf(false) }
@@ -481,6 +525,8 @@ fun MapScreen(
                     onClearRoute = routeViewModel::clearRoute,
                     onRetry = routeViewModel::requestRoutePreview,
                     onDismissError = routeViewModel::clearError,
+                    onSaveRoute = handleSaveRoute,
+                    isSaved = isSavedLocally,
                 )
             }
         }
@@ -565,6 +611,8 @@ private fun RoutePlanningCard(
     onClearRoute: () -> Unit,
     onRetry: () -> Unit,
     onDismissError: () -> Unit,
+    onSaveRoute: () -> Unit,
+    isSaved: Boolean,
 ) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
@@ -686,6 +734,21 @@ private fun RoutePlanningCard(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
+                    if (metrics != null) {
+                        OutlinedButton(
+                            onClick = onSaveRoute,
+                            enabled = !isSaved,
+                        ) {
+                            Icon(
+                                imageVector = if (isSaved) Icons.Default.Check else Icons.Default.Save,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp),
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(if (isSaved) "Guardada" else "Guardar", fontSize = 12.sp)
+                        }
+                    }
+
                     OutlinedButton(
                         onClick = onUndoWaypoint,
                         enabled = waypointCount > 0,

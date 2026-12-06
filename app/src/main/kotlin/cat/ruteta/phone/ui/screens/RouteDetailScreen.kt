@@ -24,6 +24,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Place
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -35,6 +36,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -51,8 +53,10 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import cat.ruteta.phone.data.routing.SavedRouteRepository
 import cat.ruteta.phone.routes.RouteDetail
 import cat.ruteta.phone.routes.RouteSelectionManager
+import kotlinx.coroutines.launch
 import cat.ruteta.phone.routes.toDetail
 import cat.ruteta.phone.ui.components.RouteSketch
 import cat.ruteta.phone.ui.theme.DarkCardBackground
@@ -80,6 +84,7 @@ fun RouteDetailScreen(
     BackHandler(onBack = onBack)
 
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val selected by RouteSelectionManager.selected.collectAsStateWithLifecycle()
     val isMarked = selected?.id == route.id
     val accent = if (isDark) DarkPurplePrimary else PurpleDarkPill
@@ -90,7 +95,7 @@ fun RouteDetailScreen(
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background),
     ) {
-        // Vista previa del trazado con botón de volver
+        // Vista previa del trazado con botón de volver y botón de eliminar
         Box(modifier = Modifier.fillMaxWidth().height(240.dp)) {
             RouteSketch(
                 points = route.points,
@@ -111,6 +116,35 @@ fun RouteDetailScreen(
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                         contentDescription = "Volver",
+                        tint = Color.White,
+                        modifier = Modifier.size(22.dp),
+                    )
+                }
+            }
+
+            Box(
+                modifier = Modifier
+                    .padding(16.dp)
+                    .size(44.dp)
+                    .clip(CircleShape)
+                    .background(accent)
+                    .align(Alignment.TopEnd),
+                contentAlignment = Alignment.Center,
+            ) {
+                IconButton(onClick = {
+                    scope.launch {
+                        val repo = SavedRouteRepository.create(context)
+                        repo.deleteRoute(route.id)
+                        if (isMarked) {
+                            RouteSelectionManager.clear(context)
+                        }
+                        android.widget.Toast.makeText(context, "Ruta eliminada", android.widget.Toast.LENGTH_SHORT).show()
+                        onBack()
+                    }
+                }) {
+                    Icon(
+                        imageVector = Icons.Default.DeleteOutline,
+                        contentDescription = "Eliminar ruta",
                         tint = Color.White,
                         modifier = Modifier.size(22.dp),
                     )
