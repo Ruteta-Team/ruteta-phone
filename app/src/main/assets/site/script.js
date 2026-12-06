@@ -32,6 +32,7 @@ window.setDarkMode = function(dark) {
 let userMarker = null;
 let accuracyCircle = null;
 let routePolyline = null;
+let markedRoutePolyline = null;
 let waypointMarkers = [];
 let waypointSelectionEnabled = true;
 
@@ -108,6 +109,31 @@ window.setRouteGeometry = function(geoJsonFeature) {
     map.fitBounds(routePolyline.getBounds(), { padding: [50, 50], maxZoom: 16 });
 };
 
+// Dibuja la ruta marcada para realizar (RouteDetail / markedRoute con [lat, lng])
+window.showRoute = function(latLngs, color = '#7C3AED') {
+    if (markedRoutePolyline) {
+        map.removeLayer(markedRoutePolyline);
+        markedRoutePolyline = null;
+    }
+    if (!latLngs || !Array.isArray(latLngs) || latLngs.length === 0) return;
+
+    markedRoutePolyline = L.polyline(latLngs, {
+        color: color,
+        weight: 5,
+        opacity: 0.85,
+        lineJoin: 'round'
+    }).addTo(map);
+
+    map.fitBounds(markedRoutePolyline.getBounds(), { padding: [50, 50], maxZoom: 16 });
+};
+
+window.clearMarkedRoute = function() {
+    if (markedRoutePolyline) {
+        map.removeLayer(markedRoutePolyline);
+        markedRoutePolyline = null;
+    }
+};
+
 // Muestra marcadores para los waypoints
 window.setWaypoints = function(waypoints) {
     waypointMarkers.forEach(m => map.removeLayer(m));
@@ -170,6 +196,7 @@ window.setWaypoints = function(waypoints) {
 window.clearRoute = function() {
     window.setRouteGeometry(null);
     window.setWaypoints([]);
+    window.clearMarkedRoute();
 };
 
 // Captura de clics en el mapa para añadir waypoints

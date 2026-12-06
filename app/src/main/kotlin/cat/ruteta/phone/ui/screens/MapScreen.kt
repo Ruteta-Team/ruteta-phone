@@ -137,41 +137,72 @@ fun MapScreen(
 
     val coroutineScope = rememberCoroutineScope()
     var isSavedLocally by remember { mutableStateOf(false) }
+    var showSaveDialog by remember { mutableStateOf(false) }
+    var customRouteTitle by remember { mutableStateOf("") }
 
     LaunchedEffect(waypoints, profile, roundTrip) {
         isSavedLocally = false
     }
 
-    val handleSaveRoute: () -> Unit = {
+    val handleSaveRoute: (String) -> Unit = { titleParam ->
         val currentMetrics = metrics
         val currentGeoJson = routeGeoJson
         if (currentMetrics != null && !currentGeoJson.isNullOrBlank() && waypoints.size >= 2) {
             coroutineScope.launch {
                 runCatching {
                     val routeId = "route_calc_${System.currentTimeMillis()}"
+                    
+                    // Extraer la geometría detallada completa del GeoJSON (no solo waypoints rectos)
+                    val detailedPoints = runCatching {
+                        val rootObj = com.google.gson.JsonParser.parseString(currentGeoJson).asJsonObject
+                        val geomObj = rootObj.getAsJsonObject("geometry")
+                        val coordsArr = geomObj.getAsJsonArray("coordinates")
+                        coordsArr.map { el ->
+                            val arr = el.asJsonArray
+                            cat.ruteta.phone.routes.LatLng(arr[1].asDouble, arr[0].asDouble)
+                        }
+                    }.getOrElse {
+                        waypoints.map { cat.ruteta.phone.routes.LatLng(it.latitude, it.longitude) }
+                    }
+
                     val waypointsList = waypoints.map { cat.ruteta.phone.routes.LatLng(it.latitude, it.longitude) }
                     val distKm = currentMetrics.distanceMeters / 1000.0
                     val distStr = if (distKm >= 1.0) String.format(java.util.Locale.ROOT, "%.1f km", distKm) else "${currentMetrics.distanceMeters.toInt()} m"
+                    
                     val detail = cat.ruteta.phone.routes.RouteDetail(
                         id = routeId,
-                        title = "Ruta ${if (profile == RoutingProfile.FOOT_HIKING) "Senderismo" else "A pie"} (${waypointsList.size} pts)",
+                        title = titleParam,
                         distance = distStr,
                         elevation = "+${currentMetrics.ascentMeters.toInt()} m",
                         duration = "${currentMetrics.estimatedDurationSeconds / 60} min",
                         difficulty = if (currentMetrics.ascentMeters > 300) "Difícil" else if (currentMetrics.ascentMeters > 100) "Moderada" else "Fácil",
-                        description = "Ruta trazada manualmente en el mapa.",
-                        points = waypointsList,
+                        description = "Ruta detallada trazada en el mapa con OpenRouteService.",
+                        points = detailedPoints,
                         elevationProfile = emptyList()
                     )
+
                     val repo = SavedRouteRepository.create(context)
-                    repo.saveRoute(detail.toEntity(profile = profile.apiValue))
+                    val entity = detail.toEntity(profile = profile.apiValue).copy(
+                        geoJsonGeometry = currentGeoJson,
+                        waypointsJson = com.google.gson.Gson().toJson(waypointsList)
+                    )
+                    repo.saveRoute(entity)
+                    
                     isSavedLocally = true
-                    android.widget.Toast.makeText(context, "Ruta guardada en el teléfono para uso offline", android.widget.Toast.LENGTH_SHORT).show()
+                    android.widget.Toast.makeText(context, "¡Ruta guardada con éxito para uso offline!", android.widget.Toast.LENGTH_LONG).show()
+
+                    // Limpiar la ruta en edición para dejar el mapa listo para un nuevo trazado
+                    routeViewModel.clearRoute()
                 }.onFailure { error ->
                     android.widget.Toast.makeText(context, "Error al guardar la ruta: ${error.message}", android.widget.Toast.LENGTH_SHORT).show()
                 }
             }
         }
+    }
+
+    val triggerSave: () -> Unit = {
+        customRouteTitle = "Ruta ${if (profile == RoutingProfile.FOOT_HIKING) "Senderismo" else "A pie"} (${waypoints.size} pts)"
+        showSaveDialog = true
     }
 
     var webViewRef by remember { mutableStateOf<WebView?>(null) }
@@ -230,10 +261,10 @@ fun MapScreen(
         if (!isMapLoaded) return@LaunchedEffect
         val route = markedRoute
         if (route == null) {
-            webViewRef?.evaluateJavascript("if (window.clearRoute) { window.clearRoute(); }", null)
+            webViewRef?.evaluateJavascript("if (window.clearMarkedRoute) { window.clearMarkedRoute(); }", null)
         } else {
             val coords = route.points.joinToString(prefix = "[", postfix = "]", separator = ",") {
-                "[${it.lng},${it.lat}]"
+                "[${it.lat},${it.lng}]"
             }
             webViewRef?.evaluateJavascript(
                 "if (window.showRoute) { window.showRoute($coords, '#7C3AED'); }",
@@ -525,10 +556,43 @@ fun MapScreen(
                     onClearRoute = routeViewModel::clearRoute,
                     onRetry = routeViewModel::requestRoutePreview,
                     onDismissError = routeViewModel::clearError,
-                    onSaveRoute = handleSaveRoute,
+                    onSaveRoute = triggerSave,
                     isSaved = isSavedLocally,
                 )
             }
+        }
+
+        if (showSaveDialog) {
+            androidx.compose.material3.AlertDialog(
+                onDismissRequest = { showSaveDialog = false },
+                title = { Text("Guardar ruta offline") },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Introduce un nombre para identificar esta ruta en tu dispositivo:")
+                        androidx.compose.material3.OutlinedTextField(
+                            value = customRouteTitle,
+                            onValueChange = { customRouteTitle = it },
+                            singleLine = true,
+                            label = { Text("Nombre de la ruta") }
+                        )
+                    }
+                },
+                confirmButton = {
+                    androidx.compose.material3.TextButton(
+                        onClick = {
+                            showSaveDialog = false
+                            handleSaveRoute(customRouteTitle.ifBlank { "Ruta sin título" })
+                        }
+                    ) {
+                        Text("Guardar")
+                    }
+                },
+                dismissButton = {
+                    androidx.compose.material3.TextButton(onClick = { showSaveDialog = false }) {
+                        Text("Cancelar")
+                    }
+                }
+            )
         }
     }
 }
@@ -705,10 +769,6 @@ private fun RoutePlanningCard(
                         label = "Estimación",
                         value = formatDuration(metrics.estimatedDurationSeconds),
                     )
-                    RouteMetricItem(
-                        label = if (roundTrip) "Ida/vuelta" else "Modo",
-                        value = metrics.provider.uppercase(),
-                    )
                 }
             } else if (waypointCount == 1 && errorMessage == null) {
                 Text(
@@ -731,57 +791,62 @@ private fun RoutePlanningCard(
                 )
 
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     if (metrics != null) {
                         OutlinedButton(
                             onClick = onSaveRoute,
                             enabled = !isSaved,
+                            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 6.dp, vertical = 2.dp),
                         ) {
                             Icon(
                                 imageVector = if (isSaved) Icons.Default.Check else Icons.Default.Save,
                                 contentDescription = null,
-                                modifier = Modifier.size(16.dp),
+                                modifier = Modifier.size(14.dp),
                             )
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text(if (isSaved) "Guardada" else "Guardar", fontSize = 12.sp)
+                            Spacer(modifier = Modifier.width(3.dp))
+                            Text(if (isSaved) "Guardada" else "Guardar", fontSize = 11.sp, maxLines = 1, softWrap = false)
                         }
                     }
 
                     OutlinedButton(
                         onClick = onUndoWaypoint,
                         enabled = waypointCount > 0,
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 6.dp, vertical = 2.dp),
                     ) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.Undo,
                             contentDescription = null,
-                            modifier = Modifier.size(16.dp),
+                            modifier = Modifier.size(14.dp),
                         )
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text("Deshacer", fontSize = 12.sp)
+                        Spacer(modifier = Modifier.width(3.dp))
+                        Text("Deshacer", fontSize = 11.sp, maxLines = 1, softWrap = false)
                     }
 
                     OutlinedButton(
                         onClick = onClearRoute,
                         enabled = waypointCount > 0,
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 6.dp, vertical = 2.dp),
                     ) {
                         Icon(
                             imageVector = Icons.Default.DeleteOutline,
                             contentDescription = null,
-                            modifier = Modifier.size(16.dp),
+                            modifier = Modifier.size(14.dp),
                         )
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text("Limpiar", fontSize = 12.sp)
+                        Spacer(modifier = Modifier.width(3.dp))
+                        Text("Limpiar", fontSize = 11.sp, maxLines = 1, softWrap = false)
                     }
 
                     IconButton(
                         onClick = onRetry,
                         enabled = waypointCount >= 2 && !isLoading,
+                        modifier = Modifier.size(32.dp),
                     ) {
                         Icon(
                             imageVector = Icons.Default.Refresh,
                             contentDescription = "Recalcular ruta",
+                            modifier = Modifier.size(16.dp),
                         )
                     }
                 }
