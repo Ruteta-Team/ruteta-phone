@@ -24,7 +24,7 @@ import kotlinx.coroutines.sync.withLock
 /** Estado de la grabación, para que la pantalla distinga grabando de pausa. */
 sealed interface RecorderState {
     data object Idle : RecorderState
-    /** activityType: CARRERA, EXCURSION o null (p. ej. Wear). Lo usa la UI para el título y las métricas. */
+    /** activityType: CAMINAR, EXCURSION o null (p. ej. Wear). Lo usa la UI para el título y las métricas. */
     data class Recording(val activityId: String, val activityType: String? = null) : RecorderState
     data class Paused(val activityId: String, val activityType: String? = null) : RecorderState
 }
@@ -79,7 +79,7 @@ object ActivityRecorder {
     /**
      * Empieza a grabar. Si había una grabación sin terminar (en pausa o porque la app
      * se cerró), la continúa. Si ya se está grabando, no hace nada.
-     * @param activityType por ejemplo ActivityType.CARRERA.name
+     * @param activityType por ejemplo ActivityType.CAMINAR.name
      */
     fun start(context: Context, activityType: String? = null) = launchOp(context) { repository ->
         when (val s = _state.value) {

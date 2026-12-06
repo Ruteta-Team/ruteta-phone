@@ -32,7 +32,7 @@ data class ActivitySummary(
 )
 
 fun estimateCalories(km: Double, type: ActivityType): String =
-    "≈ ${(km * if (type == ActivityType.CARRERA) 65 else 50).roundToInt()} kcal"
+    "≈ ${(km * if (type == ActivityType.CAMINAR) 65 else 50).roundToInt()} kcal"
 
 /**
  * Resumen a partir de una publicación del Feed.

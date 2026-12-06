@@ -55,7 +55,7 @@ import androidx.compose.ui.unit.sp
 import cat.ruteta.phone.record.toSummary
 import cat.ruteta.phone.ui.components.ActivityType
 import cat.ruteta.phone.ui.components.HikerIcon
-import cat.ruteta.phone.ui.components.RunnerIcon
+import cat.ruteta.phone.ui.components.WalkerIcon
 import cat.ruteta.phone.ui.theme.DarkCardBackground
 import cat.ruteta.phone.ui.theme.DarkCardBorder
 import cat.ruteta.phone.ui.theme.DarkPurplePrimary
@@ -100,13 +100,13 @@ val sampleFeedPosts = listOf(
         authorName = "Maria Coll",
         authorInitials = "MC",
         timeAgo = "Ayer, 18:45",
-        title = "Carrera Serra de Tramuntana",
+        title = "Caminata Serra de Tramuntana",
         distance = "18,2 km",
         pace = "6:05 /km",
         duration = "1:48:12",
         likesCount = 42,
         commentsCount = 11,
-        activityType = ActivityType.CARRERA,
+        activityType = ActivityType.CAMINAR,
     ),
 )
 
@@ -213,7 +213,7 @@ fun FeedPostCard(
         border = BorderStroke(1.dp, cardBorder),
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
-            // Fila de información del usuario e icono de actividad (Carrera vs Excursión)
+            // Fila de información del usuario e icono de actividad (Caminar vs Excursión)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -253,7 +253,7 @@ fun FeedPostCard(
                     }
                 }
 
-                // Icono tipo de actividad (Carrera vs Excursión)
+                // Icono tipo de actividad (Caminar vs Excursión)
                 Box(
                     modifier = Modifier
                         .size(38.dp)
@@ -261,8 +261,8 @@ fun FeedPostCard(
                         .background(pillBg),
                     contentAlignment = Alignment.Center,
                 ) {
-                    if (post.activityType == ActivityType.CARRERA) {
-                        RunnerIcon(tint = Color.White, modifier = Modifier.size(22.dp))
+                    if (post.activityType == ActivityType.CAMINAR) {
+                        WalkerIcon(tint = Color.White, modifier = Modifier.size(22.dp))
                     } else {
                         HikerIcon(tint = Color.White, modifier = Modifier.size(22.dp))
                     }

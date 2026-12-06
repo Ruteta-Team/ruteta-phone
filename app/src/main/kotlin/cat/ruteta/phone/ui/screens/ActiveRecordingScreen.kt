@@ -47,7 +47,7 @@ import cat.ruteta.phone.gps.TrackingStatus
 import cat.ruteta.phone.record.RecordingSession
 import cat.ruteta.phone.ui.components.ActivityType
 import cat.ruteta.phone.ui.components.HikerIcon
-import cat.ruteta.phone.ui.components.RunnerIcon
+import cat.ruteta.phone.ui.components.WalkerIcon
 import cat.ruteta.phone.ui.theme.DarkCardBorder
 import cat.ruteta.phone.ui.theme.LightCardBackground
 import cat.ruteta.phone.ui.theme.LightCardBorder
@@ -71,7 +71,7 @@ fun ActiveRecordingScreen(
     val panelBg = if (isDark) Color(0xFF141618) else LightCardBackground
     val panelBorder = if (isDark) DarkCardBorder else LightCardBorder
     val accent = if (isDark) Color(0xFF9D5BF0) else MaterialTheme.colorScheme.primary
-    val kindLabel = if (session.type == ActivityType.CARRERA) "Carrera" else "Excursión"
+    val kindLabel = if (session.type == ActivityType.CAMINAR) "Caminar" else "Excursión"
 
     Box(modifier = modifier.fillMaxSize().background(Color(0xFF101213))) {
         // 1. Mapa de fondo con la ubicación en vivo (y la ruta marcada, si hay una)
@@ -94,8 +94,8 @@ fun ActiveRecordingScreen(
                     modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    if (session.type == ActivityType.CARRERA) {
-                        RunnerIcon(tint = Color.White, modifier = Modifier.size(20.dp))
+                    if (session.type == ActivityType.CAMINAR) {
+                        WalkerIcon(tint = Color.White, modifier = Modifier.size(20.dp))
                     } else {
                         HikerIcon(tint = Color.White, modifier = Modifier.size(20.dp))
                     }
