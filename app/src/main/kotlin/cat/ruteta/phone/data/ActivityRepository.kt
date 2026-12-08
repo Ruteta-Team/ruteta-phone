@@ -74,9 +74,11 @@ class ActivityRepository(context: Context) {
         SyncScheduler.schedule(appContext)
     }
 
-    /** Descarta la grabación en curso: se borra de Room y no se sube. */
+    /** Borra una grabación sin terminar que el usuario ha descartado (los puntos se van por CASCADE). */
     suspend fun discardRecording(activityId: String) {
-        dao.deleteActivity(activityId)
+        if (dao.getActivity(activityId)?.syncStatus in setOf(SyncStatus.RECORDING, SyncStatus.PAUSED)) {
+            dao.deleteActivity(activityId)
+        }
     }
 
     suspend fun importCompleted(payload: String, expectedActivityId: String? = null): WearImportResult =

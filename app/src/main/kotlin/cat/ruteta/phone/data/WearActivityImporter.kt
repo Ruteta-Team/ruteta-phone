@@ -69,7 +69,7 @@ internal class WearActivityImporter(private val database: RutetaRoomDb) {
         require(UUID.fromString(id).toString().equals(id, ignoreCase = true))
         require(root.string("source") == "WEAR")
         val type = root.string("activityType")
-        require(type == "CAMINAR" || type == "EXCURSION")
+        require(type == "CARRERA" || type == "EXCURSION")
         val startedAt = root.number("startedAt").long
         val endedAt = root.number("endedAt").long
         require(endedAt >= startedAt)

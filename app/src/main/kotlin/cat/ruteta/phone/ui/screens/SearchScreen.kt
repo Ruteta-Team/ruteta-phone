@@ -44,10 +44,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import cat.ruteta.phone.data.routing.SavedRouteRepository
+import cat.ruteta.phone.routes.RouteDetail
 import cat.ruteta.phone.routes.toDetail
 import cat.ruteta.phone.ui.theme.DarkCardBackground
 import cat.ruteta.phone.ui.theme.DarkCardBorder
@@ -140,6 +144,10 @@ fun SearchScreen(
     modifier: Modifier = Modifier,
     isDark: Boolean = isSystemInDarkTheme(),
 ) {
+    val context = LocalContext.current
+    val savedRepo = remember(context) { SavedRouteRepository.create(context) }
+    val savedRouteDetails by savedRepo.observeAllRouteDetails().collectAsStateWithLifecycle(initialValue = emptyList())
+
     var searchQuery by remember { mutableStateOf("") }
     var selectedTab by remember { mutableStateOf(SearchTabType.USUARIOS) }
     var openedRoute by remember { mutableStateOf<UserRouteItem?>(null) }
@@ -152,9 +160,30 @@ fun SearchScreen(
         }
     }
 
-    val filteredRoutes = remember(searchQuery) {
-        if (searchQuery.isBlank()) sampleRoutes
-        else sampleRoutes.filter {
+    val savedRouteItems = remember(savedRouteDetails) {
+        savedRouteDetails.map { detail ->
+            UserRouteItem(
+                id = detail.id,
+                title = "${detail.title} (Guardada)",
+                distance = detail.distance,
+                elevation = detail.elevation,
+                duration = detail.duration,
+                difficulty = detail.difficulty
+            )
+        }
+    }
+
+    val allRoutes = remember(savedRouteItems) {
+        savedRouteItems + sampleRoutes
+    }
+
+    val detailMap = remember(savedRouteDetails) {
+        savedRouteDetails.associateBy { it.id }
+    }
+
+    val filteredRoutes = remember(searchQuery, allRoutes) {
+        if (searchQuery.isBlank()) allRoutes
+        else allRoutes.filter {
             it.title.contains(searchQuery, ignoreCase = true)
         }
     }
@@ -224,8 +253,9 @@ fun SearchScreen(
 
     // Pantalla de ruta por encima de la búsqueda
     openedRoute?.let { route ->
+        val detail = detailMap[route.id] ?: route.toDetail()
         RouteDetailScreen(
-            route = route.toDetail(),
+            route = detail,
             onBack = { openedRoute = null },
             isDark = isDark,
         )

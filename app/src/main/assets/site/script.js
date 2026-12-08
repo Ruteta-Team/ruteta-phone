@@ -1,44 +1,26 @@
-const osmStyle = {
-    version: 8,
-    sources: {
-        'osm-raster-tiles': {
-            type: 'raster',
-            tiles: [
-                'https://tile.openstreetmap.org/{z}/{x}/{y}.png'
-            ],
-            tileSize: 256,
-            attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> contributors',
-            maxzoom: 19
-        }
-    },
-    layers: [
-        {
-            id: 'osm-raster-layer',
-            type: 'raster',
-            source: 'osm-raster-tiles',
-            minzoom: 0,
-            maxzoom: 19
-        }
-    ]
+// Inicialización del mapa con Leaflet (centrado en Palma de Mallorca [lat, lng])
+const map = L.map('map', {
+    zoomControl: false
+}).setView([39.5696, 2.6502], 14);
+
+// Añadir controles de zoom arriba a la derecha
+L.control.zoom({ position: 'topright' }).addTo(map);
+
+// Posicionar la atribución abajo a la izquierda para no solaparla con el FAB inferior derecho
+map.attributionControl.setPosition('bottomleft');
+
+// Capa ráster de OpenStreetMap
+const osmLayer = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    maxZoom: 19,
+    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> contributors'
+}).addTo(map);
+
+// Reajuste de dimensiones del mapa Leaflet (usado desde onPageFinished en Android)
+window.invalidateMapSize = function() {
+    map.invalidateSize();
 };
 
-const map = new maplibregl.Map({
-    container: 'map',
-    style: osmStyle,
-    center: [2.6502, 39.5696], // Palma de Mallorca [longitud, latitud]
-    zoom: 14,
-    attributionControl: false // Deshabilita el control de atribución
-});
-
-// Controles de navegación de MapLibre (zoom +/- y rotación/brújula)
-const navControl = new maplibregl.NavigationControl({
-    showCompass: true,
-    showZoom: true,
-    visualizePitch: true
-});
-map.addControl(navControl, 'top-right');
-
-// Función para cambiar de modo claro a modo oscuro usando filtros CSS sobre OpenStreetMap
+// Función para modo oscuro
 window.setDarkMode = function(dark) {
     if (dark) {
         document.body.classList.add('dark-theme');
@@ -47,247 +29,182 @@ window.setDarkMode = function(dark) {
     }
 };
 
-// Elemento DOM personalizado para el marcador del usuario (morado Ruteta #A22FFF con pulsación)
-function createCustomUserMarkerElement() {
-    const el = document.createElement('div');
-    el.className = 'user-marker-container';
-    el.style.width = '24px';
-    el.style.height = '24px';
-    el.style.borderRadius = '50%';
-    el.style.backgroundColor = '#A22FFF';
-    el.style.border = '3px solid #FFFFFF';
-    el.style.boxShadow = '0 0 10px rgba(162, 47, 255, 0.7)';
-    el.style.cursor = 'pointer';
-    return el;
-}
-
 let userMarker = null;
-let accuracyCircleId = 'accuracy-circle-layer';
-let accuracySourceId = 'accuracy-source';
-let mapLoaded = false;
-let pendingLocation = null;
-let isUserDraggingMap = false;
+let accuracyCircle = null;
+let routePolyline = null;
+let markedRoutePolyline = null;
+let waypointMarkers = [];
+let waypointSelectionEnabled = true;
 
-map.on('dragstart', () => {
-    isUserDraggingMap = true;
-});
+window.setWaypointSelectionEnabled = function(enabled) {
+    waypointSelectionEnabled = Boolean(enabled);
+};
 
-// Esperar a que el mapa cargue sus capas para añadir fuentes GeoJSON
-map.on('load', () => {
-    mapLoaded = true;
-
-    // Crear fuente y capa para el círculo de precisión GPS
-    map.addSource(accuracySourceId, {
-        type: 'geojson',
-        data: {
-            type: 'FeatureCollection',
-            features: []
-        }
-    });
-
-    map.addLayer({
-        id: 'accuracy-circle-fill',
-        type: 'fill',
-        source: accuracySourceId,
-        paint: {
-            'fill-color': '#A22FFF',
-            'fill-opacity': 0.15
-        }
-    });
-
-    map.addLayer({
-        id: 'accuracy-circle-stroke',
-        type: 'line',
-        source: accuracySourceId,
-        paint: {
-            'line-color': '#A22FFF',
-            'line-width': 1.5,
-            'line-opacity': 0.6
-        }
-    });
-
-    // Si había una ubicación pendiente antes de cargar el mapa, procesarla
-    if (pendingLocation) {
-        window.updateUserLocation(
-            pendingLocation.latitude,
-            pendingLocation.longitude,
-            pendingLocation.accuracy,
-            pendingLocation.shouldFly
-        );
-        pendingLocation = null;
-    }
-});
-
-// Función matemática para generar un polígono GeoJSON circular dada una coordenada y un radio en metros
-function createGeoJSONCircle(center, radiusInMeters, points = 64) {
-    const coords = {
-        latitude: center[1],
-        longitude: center[0]
-    };
-
-    const km = Math.max(radiusInMeters, 5) / 1000;
-    const ret = [];
-    const distanceX = km / (111.320 * Math.cos(coords.latitude * Math.PI / 180));
-    const distanceY = km / 110.574;
-
-    for (let i = 0; i < points; i++) {
-        const theta = (i / points) * (2 * Math.PI);
-        const x = distanceX * Math.cos(theta);
-        const y = distanceY * Math.sin(theta);
-        ret.push([coords.longitude + x, coords.latitude + y]);
-    }
-    ret.push(ret[0]);
-
-    return {
-        type: 'Feature',
-        geometry: {
-            type: 'Polygon',
-            coordinates: [ret]
-        }
-    };
-}
-
-/**
- * Función global llamada desde Android cada vez que se obtiene o actualiza la ubicación GPS
- * @param {number} latitude
- * @param {number} longitude
- * @param {number} accuracy
- * @param {boolean} [shouldFly=true]
- */
+// Función llamada desde Android con la ubicación GPS
 window.updateUserLocation = function(latitude, longitude, accuracy = 10, shouldFly = true) {
-    if (!latitude || !longitude) return;
+    if (latitude == null || longitude == null) return;
 
-    if (!mapLoaded) {
-        pendingLocation = { latitude, longitude, accuracy, shouldFly };
+    const latLng = [latitude, longitude];
+
+    if (!userMarker) {
+        const customIcon = L.divIcon({
+            className: 'user-marker-container',
+            html: '<div style="width:24px;height:24px;border-radius:50%;background-color:#A22FFF;border:3px solid #FFFFFF;box-shadow:0 0 10px rgba(162,47,255,0.7);"></div>',
+            iconSize: [24, 24],
+            iconAnchor: [12, 12]
+        });
+        userMarker = L.marker(latLng, { icon: customIcon }).addTo(map)
+            .bindPopup('<strong>Tu ubicación (GPS)</strong>');
+
+        map.setView(latLng, 16);
+    } else {
+        userMarker.setLatLng(latLng);
+        if (shouldFly) {
+            map.panTo(latLng);
+        }
+    }
+
+    // Actualizar círculo de precisión
+    if (accuracyCircle) {
+        map.removeLayer(accuracyCircle);
+    }
+    accuracyCircle = L.circle(latLng, {
+        radius: accuracy,
+        color: '#A22FFF',
+        weight: 1.5,
+        fillColor: '#A22FFF',
+        fillOpacity: 0.15
+    }).addTo(map);
+};
+
+// Centrar en el usuario
+window.centerOnUser = function() {
+    if (userMarker) {
+        map.setView(userMarker.getLatLng(), 16);
+    }
+};
+
+// Dibuja o actualiza la geometría de la ruta (LineString GeoJSON [lng, lat] -> Leaflet [lat, lng])
+window.setRouteGeometry = function(geoJsonFeature) {
+    if (routePolyline) {
+        map.removeLayer(routePolyline);
+        routePolyline = null;
+    }
+
+    if (!geoJsonFeature || !geoJsonFeature.geometry || !geoJsonFeature.geometry.coordinates) {
         return;
     }
 
-    const coords = [longitude, latitude];
+    // GeoJSON usa [lng, lat], Leaflet polyline espera [lat, lng]
+    const latLngs = geoJsonFeature.geometry.coordinates.map(coord => [coord[1], coord[0]]);
 
-    // 1. Actualizar o crear el marcador del usuario
-    if (!userMarker) {
-        const el = createCustomUserMarkerElement();
-        userMarker = new maplibregl.Marker({ element: el })
-            .setLngLat(coords)
-            .setPopup(new maplibregl.Popup({ offset: 15 }).setHTML('<strong>Tu ubicación (GPS)</strong>'))
-            .addTo(map);
+    routePolyline = L.polyline(latLngs, {
+        color: '#A22FFF',
+        weight: 5,
+        opacity: 0.85,
+        lineJoin: 'round'
+    }).addTo(map);
 
-        map.flyTo({ center: coords, zoom: 16, essential: true });
-    } else {
-        userMarker.setLngLat(coords);
-        // Si el usuario no ha desplazado manualmente el mapa, mantener centrado suave
-        if (!isUserDraggingMap && shouldFly) {
-            map.panTo(coords, { duration: 1000 });
-        }
+    // Ajustar vista a la ruta
+    map.fitBounds(routePolyline.getBounds(), { padding: [50, 50], maxZoom: 16 });
+};
+
+// Dibuja la ruta marcada para realizar (RouteDetail / markedRoute con [lat, lng])
+window.showRoute = function(latLngs, color = '#7C3AED') {
+    if (markedRoutePolyline) {
+        map.removeLayer(markedRoutePolyline);
+        markedRoutePolyline = null;
     }
+    if (!latLngs || !Array.isArray(latLngs) || latLngs.length === 0) return;
 
-    // 2. Actualizar el círculo de precisión en el mapa
-    try {
-        const source = map.getSource(accuracySourceId);
-        if (source) {
-            const circleFeature = createGeoJSONCircle(coords, accuracy);
-            source.setData({
-                type: 'FeatureCollection',
-                features: [circleFeature]
+    markedRoutePolyline = L.polyline(latLngs, {
+        color: color,
+        weight: 5,
+        opacity: 0.85,
+        lineJoin: 'round'
+    }).addTo(map);
+
+    map.fitBounds(markedRoutePolyline.getBounds(), { padding: [50, 50], maxZoom: 16 });
+};
+
+window.clearMarkedRoute = function() {
+    if (markedRoutePolyline) {
+        map.removeLayer(markedRoutePolyline);
+        markedRoutePolyline = null;
+    }
+};
+
+// Muestra marcadores para los waypoints
+window.setWaypoints = function(waypoints) {
+    waypointMarkers.forEach(m => map.removeLayer(m));
+    waypointMarkers = [];
+
+    if (!waypoints || !Array.isArray(waypoints)) return;
+
+    waypoints.forEach((wp, index) => {
+        // wp es [lng, lat] (GeoJSON)
+        const lat = wp[1];
+        const lng = wp.length > 1 ? wp[0] : 0;
+
+        const wpIcon = L.divIcon({
+            className: 'waypoint-marker',
+            html: '<div style="width:18px;height:18px;border-radius:50%;background-color:#FFFFFF;border:3px solid #A22FFF;box-shadow:0 0 6px rgba(0,0,0,0.3);"></div>',
+            iconSize: [18, 18],
+            iconAnchor: [9, 9]
+        });
+
+        const marker = L.marker([lat, lng], {
+            icon: wpIcon,
+            draggable: waypointSelectionEnabled
+        }).addTo(map);
+
+        const popupContainer = document.createElement('div');
+        popupContainer.className = 'waypoint-popup';
+
+        const title = document.createElement('strong');
+        title.textContent = `Punto ${index + 1}`;
+        popupContainer.appendChild(title);
+
+        if (waypointSelectionEnabled) {
+            const removeBtn = document.createElement('button');
+            removeBtn.type = 'button';
+            removeBtn.className = 'waypoint-remove-btn';
+            removeBtn.textContent = 'Quitar punto';
+            removeBtn.addEventListener('click', (ev) => {
+                L.DomEvent.stopPropagation(ev);
+                map.closePopup();
+                if (window.AndroidBridge && typeof window.AndroidBridge.onWaypointRemoved === 'function') {
+                    window.AndroidBridge.onWaypointRemoved(index);
+                }
+            });
+            popupContainer.appendChild(removeBtn);
+
+            marker.on('dragend', (event) => {
+                const pos = event.target.getLatLng();
+                if (window.AndroidBridge && typeof window.AndroidBridge.onWaypointMoved === 'function') {
+                    window.AndroidBridge.onWaypointMoved(index, pos.lat, pos.lng);
+                }
             });
         }
-    } catch (e) {
-        console.error('Error actualizando círculo de precisión:', e);
-    }
+
+        marker.bindPopup(popupContainer);
+        waypointMarkers.push(marker);
+    });
 };
 
-// Función para forzar centrado inmediato en la posición del usuario
-window.centerOnUser = function() {
-    isUserDraggingMap = false; // Restablecer estado de navegación manual
-    if (userMarker) {
-        const lngLat = userMarker.getLngLat();
-        map.flyTo({ center: [lngLat.lng, lngLat.lat], zoom: 16, essential: true });
-    } else if (pendingLocation) {
-        const coords = [pendingLocation.longitude, pendingLocation.latitude];
-        map.flyTo({ center: coords, zoom: 16, essential: true });
-    }
-};
-
-
-// ---------------------------------------------------------------------------------------------
-// Ruta marcada para realizar (la dibuja Android con window.showRoute / window.clearRoute)
-// ---------------------------------------------------------------------------------------------
-const ROUTE_SOURCE_ID = 'marked-route-source';
-let pendingRoute = null;
-let routeStartMarker = null;
-let routeEndMarker = null;
-
-function routeDot(color) {
-    const el = document.createElement('div');
-    el.style.width = '16px';
-    el.style.height = '16px';
-    el.style.borderRadius = '50%';
-    el.style.backgroundColor = color;
-    el.style.border = '3px solid #FFFFFF';
-    el.style.boxShadow = '0 0 6px rgba(0, 0, 0, 0.4)';
-    return el;
-}
-
-function removeRouteFromMap() {
-    ['marked-route-line', 'marked-route-casing'].forEach((id) => {
-        if (map.getLayer(id)) map.removeLayer(id);
-    });
-    if (map.getSource(ROUTE_SOURCE_ID)) map.removeSource(ROUTE_SOURCE_ID);
-    if (routeStartMarker) { routeStartMarker.remove(); routeStartMarker = null; }
-    if (routeEndMarker) { routeEndMarker.remove(); routeEndMarker = null; }
-}
-
-function drawRoute(coords, color) {
-    removeRouteFromMap();
-    if (!coords || coords.length < 2) return;
-
-    map.addSource(ROUTE_SOURCE_ID, {
-        type: 'geojson',
-        data: { type: 'Feature', geometry: { type: 'LineString', coordinates: coords } }
-    });
-    // Borde blanco debajo para que destaque sobre cualquier fondo del mapa
-    map.addLayer({
-        id: 'marked-route-casing',
-        type: 'line',
-        source: ROUTE_SOURCE_ID,
-        layout: { 'line-join': 'round', 'line-cap': 'round' },
-        paint: { 'line-color': '#FFFFFF', 'line-width': 9, 'line-opacity': 0.9 }
-    });
-    map.addLayer({
-        id: 'marked-route-line',
-        type: 'line',
-        source: ROUTE_SOURCE_ID,
-        layout: { 'line-join': 'round', 'line-cap': 'round' },
-        paint: { 'line-color': color || '#7C3AED', 'line-width': 5 }
-    });
-
-    routeStartMarker = new maplibregl.Marker({ element: routeDot('#FFFFFF') }).setLngLat(coords[0]).addTo(map);
-    routeEndMarker = new maplibregl.Marker({ element: routeDot('#FF5252') }).setLngLat(coords[coords.length - 1]).addTo(map);
-
-    const bounds = coords.reduce(
-        (b, c) => b.extend(c),
-        new maplibregl.LngLatBounds(coords[0], coords[0])
-    );
-    isUserDraggingMap = true; // que el GPS no nos devuelva al usuario justo después
-    map.fitBounds(bounds, { padding: { top: 110, bottom: 160, left: 40, right: 40 }, duration: 800 });
-}
-
-window.showRoute = function(coords, color) {
-    if (!mapLoaded) {
-        pendingRoute = { coords, color };
-        return;
-    }
-    drawRoute(coords, color);
-};
-
+// Limpia ruta y waypoints
 window.clearRoute = function() {
-    pendingRoute = null;
-    if (mapLoaded) removeRouteFromMap();
+    window.setRouteGeometry(null);
+    window.setWaypoints([]);
+    window.clearMarkedRoute();
 };
 
-map.on('load', () => {
-    if (pendingRoute) {
-        drawRoute(pendingRoute.coords, pendingRoute.color);
-        pendingRoute = null;
+// Captura de clics en el mapa para añadir waypoints
+map.on('click', (e) => {
+    if (!waypointSelectionEnabled) return;
+    const lat = e.latlng.lat;
+    const lng = e.latlng.lng;
+    if (window.AndroidBridge && typeof window.AndroidBridge.onMapClicked === 'function') {
+        window.AndroidBridge.onMapClicked(lat, lng);
     }
 });

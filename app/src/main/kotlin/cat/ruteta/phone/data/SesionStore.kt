@@ -33,6 +33,16 @@ class SesionStore(context: Context) {
 
     fun tokenRenovacion(): String? = prefs.getString("tokenRenovacion", null)
 
+    fun guardarRutaSeleccionadaId(id: String?) {
+        if (id == null) {
+            prefs.edit().remove("rutaSeleccionadaId").apply()
+        } else {
+            prefs.edit().putString("rutaSeleccionadaId", id).apply()
+        }
+    }
+
+    fun rutaSeleccionadaId(): String? = prefs.getString("rutaSeleccionadaId", null)
+
     fun borrar() = prefs.edit().clear().apply()
 
     private companion object {

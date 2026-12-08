@@ -41,6 +41,14 @@ dependencies {
     implementation(libs.googleid)
     implementation(libs.kotlinx.coroutinesAndroid)
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:${libs.versions.kotlinx.coroutines.get()}")
+
+    implementation(libs.retrofit)
+    implementation(libs.retrofit.converter.gson)
+    implementation(libs.okhttp.logging)
+    implementation(libs.gson)
+
+    testImplementation(libs.junit)
+    testImplementation(libs.kotlinx.coroutinesTest)
 }
 
 android {

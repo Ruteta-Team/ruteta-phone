@@ -56,7 +56,7 @@ import kotlin.math.roundToInt
 
 /**
  * Pestaña Grabar. Según el estado global de [RecordingManager] enseña:
- *  1. elegir actividad (Caminar / Excursión)
+ *  1. elegir actividad (Correr / Andar)
  *  2. la actividad realizándose
  *  3. el resumen final para guardar o descartar
  *
@@ -131,6 +131,7 @@ private fun RecordPickerScreen(
         MapScreen(
             modifier = Modifier.fillMaxSize(),
             showTopBar = false,
+            enableWaypointSelection = false,
         )
 
         // 2. BARRAS FLOTANTES DE CABECERA (X, estado GPS, Layers)
@@ -230,7 +231,7 @@ private fun RecordPickerScreen(
                         .background(if (isDark) Color(0xFF383D43) else Color(0xFF111111)),
                 )
 
-                Spacer(modifier = Modifier.height(18.dp))
+                Spacer(modifier = Modifier.height(16.dp))
 
                 // Aviso si hay una ruta marcada para realizar
                 markedRoute?.let { route ->

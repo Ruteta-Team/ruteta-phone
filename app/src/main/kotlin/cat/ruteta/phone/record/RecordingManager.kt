@@ -144,7 +144,7 @@ class RecordingSession(
         val seconds = accumulatedMs / 1000
         val km = distanceMeters / 1000.0
         val fastest = splitSeconds.minOrNull()?.coerceAtLeast(1)
-        val kind = if (type == ActivityType.CAMINAR) "Caminar" else "Excursión"
+        val kind = if (type == ActivityType.CARRERA) "Carrera" else "Excursión"
         val part = when {
             startedAt.hour < 12 -> "de mañana"
             startedAt.hour < 20 -> "de tarde"

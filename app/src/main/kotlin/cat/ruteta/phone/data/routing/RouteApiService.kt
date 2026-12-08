@@ -1,0 +1,54 @@
+package cat.ruteta.phone.data.routing
+
+import cat.ruteta.phone.data.AutenticacionRuteta
+import cat.ruteta.phone.data.SesionStore
+import com.google.gson.Gson
+import com.google.gson.GsonBuilder
+import okhttp3.OkHttpClient
+import okhttp3.logging.HttpLoggingInterceptor
+import retrofit2.Response
+import retrofit2.Retrofit
+import retrofit2.converter.gson.GsonConverterFactory
+import retrofit2.http.Body
+import retrofit2.http.POST
+import java.util.concurrent.TimeUnit
+
+interface RouteApiService {
+    @POST("api/v1/routes/preview") // Enviar al backend lista de puntos y perfil (a pie/senderismo)
+    suspend fun previewRoute(
+        @Body request: RoutePreviewRequest,
+    ): Response<RoutePreviewResponse>
+}
+
+object RouteNetworkClient {
+
+    // URL base del backend ASP.NET Core en Azure (sin credenciales ORS en el cliente)
+    const val DEFAULT_BASE_URL = "https://app-rutetapp-api-prd.azurewebsites.net/"
+
+    val gson: Gson = GsonBuilder().create()
+
+    private val loggingInterceptor = HttpLoggingInterceptor().apply {
+        level = HttpLoggingInterceptor.Level.BASIC
+    }
+
+    private val okHttpClient: OkHttpClient = OkHttpClient.Builder()
+        .connectTimeout(15, TimeUnit.SECONDS)
+        .readTimeout(20, TimeUnit.SECONDS)
+        .writeTimeout(15, TimeUnit.SECONDS)
+        .addInterceptor(loggingInterceptor)
+        .build()
+
+    fun create(sesion: SesionStore, baseUrl: String = DEFAULT_BASE_URL): RouteApiService {
+        val autenticacion = AutenticacionRuteta(sesion)
+        val cliente = okHttpClient.newBuilder()
+            .addInterceptor(autenticacion)
+            .authenticator(autenticacion)
+            .build()
+        return Retrofit.Builder()
+            .baseUrl(baseUrl)
+            .client(cliente)
+            .addConverterFactory(GsonConverterFactory.create(gson))
+            .build()
+            .create(RouteApiService::class.java)
+    }
+}
