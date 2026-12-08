@@ -44,7 +44,7 @@ import cat.ruteta.phone.record.RecordingManager
 import cat.ruteta.phone.routes.RouteSelectionManager
 import cat.ruteta.phone.ui.components.ActivityType
 import cat.ruteta.phone.ui.components.HikerIcon
-import cat.ruteta.phone.ui.components.RunnerIcon
+import cat.ruteta.phone.ui.components.WalkerIcon
 import cat.ruteta.phone.ui.theme.DarkCardBorder
 import cat.ruteta.phone.ui.theme.DarkPurplePrimary
 import cat.ruteta.phone.ui.theme.LightCardBackground
@@ -56,7 +56,7 @@ import kotlin.math.roundToInt
 
 /**
  * Pestaña Grabar. Según el estado global de [RecordingManager] enseña:
- *  1. elegir actividad (Carrera / Excursión)
+ *  1. elegir actividad (Correr / Andar)
  *  2. la actividad realizándose
  *  3. el resumen final para guardar o descartar
  *
@@ -214,21 +214,21 @@ private fun RecordPickerScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .align(Alignment.BottomCenter),
-            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+            shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
             color = panelBg,
-            border = BorderStroke(1.dp, panelBorder),
+            border = BorderStroke(1.5.dp, panelBorder),
         ) {
             Column(
-                modifier = Modifier.padding(20.dp),
+                modifier = Modifier.padding(top = 14.dp, bottom = 24.dp, start = 20.dp, end = 20.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 // Barra tirador del panel
                 Box(
                     modifier = Modifier
-                        .width(38.dp)
+                        .width(44.dp)
                         .height(4.dp)
                         .clip(CircleShape)
-                        .background(if (isDark) Color(0xFF383D43) else Color(0xFFC5BCAC)),
+                        .background(if (isDark) Color(0xFF383D43) else Color(0xFF111111)),
                 )
 
                 Spacer(modifier = Modifier.height(16.dp))
@@ -244,15 +244,15 @@ private fun RecordPickerScreen(
                     Spacer(modifier = Modifier.height(12.dp))
                 }
 
-                // Opción 1: Carrera
+                // Opción 1: Caminar
                 ActivityRecordOptionCard(
-                    title = "Carrera",
-                    activityType = ActivityType.CARRERA,
+                    title = "Caminar",
+                    activityType = ActivityType.CAMINAR,
                     isDark = isDark,
-                    onClick = { onStartRecording(ActivityType.CARRERA) },
+                    onClick = { onStartRecording(ActivityType.CAMINAR) },
                 )
 
-                Spacer(modifier = Modifier.height(14.dp))
+                Spacer(modifier = Modifier.height(16.dp))
 
                 // Opción 2: Excursión
                 ActivityRecordOptionCard(
@@ -273,57 +273,54 @@ fun ActivityRecordOptionCard(
     isDark: Boolean,
     onClick: () -> Unit,
 ) {
-    val playButtonBg = if (isDark) DarkPurplePrimary else PurplePrimary
+    val cardBg = if (isDark) Color(0xFF1C1E2B) else Color.White
+    val cardBorder = if (isDark) Color(0xFF2C2F42) else Color(0xFF111111)
+    val iconTint = if (isDark) Color(0xFFB066FF) else Color(0xFF9747FF)
+    val playButtonBg = if (isDark) DarkPurplePrimary else Color(0xFF9747FF)
+    val textColor = if (isDark) Color.White else Color(0xFF111111)
+    val playIconTint = if (isDark) Color.White else Color(0xFF111111)
 
     Card(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = Color(0xFF1C1E2B)),
-        shape = RoundedCornerShape(20.dp),
-        border = BorderStroke(1.dp, Color(0xFF2C2F42)),
+        colors = CardDefaults.cardColors(containerColor = cardBg),
+        shape = RoundedCornerShape(32.dp),
+        border = BorderStroke(1.5.dp, cardBorder),
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 16.dp),
+                .padding(horizontal = 24.dp, vertical = 18.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    modifier = Modifier
-                        .size(44.dp)
-                        .clip(CircleShape)
-                        .background(Color(0xFF2A2D40)),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    if (activityType == ActivityType.CARRERA) {
-                        RunnerIcon(
-                            tint = Color(0xFFA855F7),
-                            modifier = Modifier.size(26.dp),
-                        )
-                    } else {
-                        HikerIcon(
-                            tint = Color(0xFFA855F7),
-                            modifier = Modifier.size(26.dp),
-                        )
-                    }
+                if (activityType == ActivityType.CAMINAR) {
+                    WalkerIcon(
+                        tint = iconTint,
+                        modifier = Modifier.size(36.dp),
+                    )
+                } else {
+                    HikerIcon(
+                        tint = iconTint,
+                        modifier = Modifier.size(36.dp),
+                    )
                 }
 
-                Spacer(modifier = Modifier.width(16.dp))
+                Spacer(modifier = Modifier.width(20.dp))
 
                 Text(
                     text = title,
-                    fontSize = 22.sp,
+                    fontSize = 28.sp,
                     fontWeight = FontWeight.Bold,
-                    color = Color.White,
+                    color = textColor,
                 )
             }
 
             // Botón Circular Play
             Box(
                 modifier = Modifier
-                    .size(48.dp)
+                    .size(54.dp)
                     .clip(CircleShape)
                     .background(playButtonBg),
                 contentAlignment = Alignment.Center,
@@ -331,8 +328,8 @@ fun ActivityRecordOptionCard(
                 Icon(
                     imageVector = Icons.Default.PlayArrow,
                     contentDescription = "Iniciar $title",
-                    tint = Color.White,
-                    modifier = Modifier.size(26.dp),
+                    tint = playIconTint,
+                    modifier = Modifier.size(32.dp),
                 )
             }
         }

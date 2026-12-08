@@ -23,7 +23,7 @@ data class ActivityEntity(
      *  es lo que permite al servidor reconocer un reintento y no duplicar. */
     @PrimaryKey val id: String,
     val source: ActivitySource,
-    /** Tipo elegido en la pantalla Grabar (CARRERA, EXCURSION). Null si no se sabe (p. ej. Wear). */
+    /** Tipo elegido en la pantalla Grabar (CAMINAR, CORRER). Null si no se sabe (p. ej. Wear). */
     val activityType: String? = null,
     val startedAt: Long,
     val endedAt: Long? = null,
