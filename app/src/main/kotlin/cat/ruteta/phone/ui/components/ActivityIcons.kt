@@ -13,12 +13,12 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.dp
 
 enum class ActivityType {
-    CARRERA,
+    CAMINAR,
     EXCURSION
 }
 
 @Composable
-fun RunnerIcon(
+fun WalkerIcon(
     tint: Color,
     modifier: Modifier = Modifier,
 ) {
@@ -30,23 +30,23 @@ fun RunnerIcon(
         drawCircle(
             color = tint,
             radius = w * 0.12f,
-            center = Offset(w * 0.55f, h * 0.18f),
+            center = Offset(w * 0.50f, h * 0.18f),
         )
 
-        // Torso inclinado
+        // Torso erguido
         drawLine(
             color = tint,
-            start = Offset(w * 0.52f, h * 0.28f),
-            end = Offset(w * 0.42f, h * 0.52f),
+            start = Offset(w * 0.50f, h * 0.28f),
+            end = Offset(w * 0.48f, h * 0.54f),
             strokeWidth = 2.5.dp.toPx(),
             cap = StrokeCap.Round,
         )
 
-        // Brazo delantero
+        // Brazo delantero (caminando suave)
         val frontArm = Path().apply {
             moveTo(w * 0.50f, h * 0.32f)
-            lineTo(w * 0.68f, h * 0.38f)
-            lineTo(w * 0.76f, h * 0.28f)
+            lineTo(w * 0.65f, h * 0.42f)
+            lineTo(w * 0.60f, h * 0.52f)
         }
         drawPath(
             path = frontArm,
@@ -57,8 +57,8 @@ fun RunnerIcon(
         // Brazo trasero
         val backArm = Path().apply {
             moveTo(w * 0.50f, h * 0.32f)
-            lineTo(w * 0.34f, h * 0.38f)
-            lineTo(w * 0.28f, h * 0.50f)
+            lineTo(w * 0.35f, h * 0.42f)
+            lineTo(w * 0.40f, h * 0.52f)
         }
         drawPath(
             path = backArm,
@@ -68,9 +68,9 @@ fun RunnerIcon(
 
         // Pierna delantera
         val frontLeg = Path().apply {
-            moveTo(w * 0.42f, h * 0.52f)
-            lineTo(w * 0.64f, h * 0.65f)
-            lineTo(w * 0.58f, h * 0.88f)
+            moveTo(w * 0.48f, h * 0.54f)
+            lineTo(w * 0.62f, h * 0.72f)
+            lineTo(w * 0.66f, h * 0.88f)
         }
         drawPath(
             path = frontLeg,
@@ -80,9 +80,9 @@ fun RunnerIcon(
 
         // Pierna trasera
         val backLeg = Path().apply {
-            moveTo(w * 0.42f, h * 0.52f)
-            lineTo(w * 0.26f, h * 0.68f)
-            lineTo(w * 0.18f, h * 0.82f)
+            moveTo(w * 0.48f, h * 0.54f)
+            lineTo(w * 0.34f, h * 0.72f)
+            lineTo(w * 0.28f, h * 0.88f)
         }
         drawPath(
             path = backLeg,

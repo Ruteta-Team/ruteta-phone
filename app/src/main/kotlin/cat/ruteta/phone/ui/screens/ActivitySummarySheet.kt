@@ -48,7 +48,7 @@ import cat.ruteta.phone.record.toSummary
 import cat.ruteta.phone.ui.components.ActivityType
 import cat.ruteta.phone.ui.components.HikerIcon
 import cat.ruteta.phone.ui.components.RouteSketch
-import cat.ruteta.phone.ui.components.RunnerIcon
+import cat.ruteta.phone.ui.components.WalkerIcon
 import cat.ruteta.phone.ui.theme.DarkCardBackground
 import cat.ruteta.phone.ui.theme.DarkPurplePrimary
 import cat.ruteta.phone.ui.theme.LightCardBackground
@@ -102,8 +102,8 @@ fun ActivitySummaryContent(
                 modifier = Modifier.size(44.dp).clip(CircleShape).background(pillBg),
                 contentAlignment = Alignment.Center,
             ) {
-                if (summary.type == ActivityType.CARRERA) {
-                    RunnerIcon(tint = Color.White, modifier = Modifier.size(26.dp))
+                if (summary.type == ActivityType.CAMINAR) {
+                    WalkerIcon(tint = Color.White, modifier = Modifier.size(26.dp))
                 } else {
                     HikerIcon(tint = Color.White, modifier = Modifier.size(26.dp))
                 }

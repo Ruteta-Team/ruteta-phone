@@ -92,7 +92,7 @@ class WearImportProbeReceiver : BroadcastReceiver() {
                     FOREIGN KEY (activityId) REFERENCES activities(id) ON DELETE CASCADE
                 )"""
             )
-            db.execSQL("INSERT INTO activities VALUES ('legacy', 'PHONE', 'CARRERA', 1, 3, 'SYNCED', 1, NULL, 4)")
+            db.execSQL("INSERT INTO activities VALUES ('legacy', 'PHONE', 'CAMINAR', 1, 3, 'SYNCED', 1, NULL, 4)")
             db.execSQL("INSERT INTO track_points VALUES ('legacy', 0, 41.0, 2.0, NULL, 8.0, 2)")
             db.version = 1
         }

@@ -224,7 +224,6 @@ fun MainScaffold(authViewModel: AuthViewModel = viewModel()) {
                 MapScreen()
             }
             composable(BottomBarScreen.Grabar.route) {
-                val recorderState by ActivityRecorder.state.collectAsStateWithLifecycle()
                 // Antes de grabar (o reanudar) hace falta la ubicación precisa: con la
                 // aproximada, el filtro de 25 m descartaría todos los puntos.
                 var pendingType by rememberSaveable { mutableStateOf<String?>(null) }
@@ -258,11 +257,12 @@ fun MainScaffold(authViewModel: AuthViewModel = viewModel()) {
                     }
                 }
                 RecordScreen(
-                    recorderState = recorderState,
                     onStartRecording = { type -> startWithPermissions(type.name) },
                     onPause = { ActivityRecorder.pause(context) },
                     onResume = { startWithPermissions(null) },
-                    onStop = { ActivityRecorder.stop(context) },
+                    onFinish = { RecordingManager.finish(context) },
+                    onSave = { RecordingManager.save(context) },
+                    onDiscard = { RecordingManager.discard(context) },
                 )
             }
             composable(BottomBarScreen.Buscar.route) {
