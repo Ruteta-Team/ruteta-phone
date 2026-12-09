@@ -14,6 +14,15 @@ import retrofit2.http.POST
 import java.util.concurrent.TimeUnit
 
 interface RouteApiService {
+    @POST("api/v1/routes")
+    suspend fun uploadRoute(@Body request: RouteUploadRequest): Response<RemoteSavedRoute>
+
+    @retrofit2.http.GET("api/v1/routes")
+    suspend fun getRoutes(): Response<List<RemoteSavedRoute>>
+
+    @retrofit2.http.GET("api/v1/routes/{id}")
+    suspend fun getRoute(@retrofit2.http.Path("id") id: Long): Response<RemoteSavedRoute>
+
     @POST("api/v1/routes/preview") // Enviar al backend lista de puntos y perfil (a pie/senderismo)
     suspend fun previewRoute(
         @Body request: RoutePreviewRequest,
@@ -33,7 +42,7 @@ object RouteNetworkClient {
 
     private val okHttpClient: OkHttpClient = OkHttpClient.Builder()
         .connectTimeout(15, TimeUnit.SECONDS)
-        .readTimeout(20, TimeUnit.SECONDS)
+        .readTimeout(90, TimeUnit.SECONDS)
         .writeTimeout(15, TimeUnit.SECONDS)
         .addInterceptor(loggingInterceptor)
         .build()

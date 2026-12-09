@@ -148,13 +148,14 @@ fun MapScreen(
         isSavedLocally = false
     }
 
+    val uploadClientId = remember(routeGeoJson) { java.util.UUID.randomUUID().toString() }
     val handleSaveRoute: (String) -> Unit = { titleParam ->
         val currentMetrics = metrics
         val currentGeoJson = routeGeoJson
         if (currentMetrics != null && !currentGeoJson.isNullOrBlank() && waypoints.size >= 2) {
             coroutineScope.launch {
                 runCatching {
-                    val routeId = "route_calc_${System.currentTimeMillis()}"
+                    val routeId = uploadClientId
                     
                     // Extraer la geometría detallada completa del GeoJSON (no solo waypoints rectos)
                     val detailedPoints = runCatching {
@@ -187,13 +188,16 @@ fun MapScreen(
 
                     val repo = SavedRouteRepository.create(context)
                     val entity = detail.toEntity(profile = profile.apiValue).copy(
+                        distanceMeters = currentMetrics.distanceMeters,
+                        ascentMeters = currentMetrics.ascentMeters,
+                        estimatedDurationSeconds = currentMetrics.estimatedDurationSeconds,
                         geoJsonGeometry = currentGeoJson,
                         waypointsJson = com.google.gson.Gson().toJson(waypointsList)
                     )
-                    repo.saveRoute(entity)
+                    repo.uploadRoute(entity, roundTrip = roundTrip)
                     
                     isSavedLocally = true
-                    android.widget.Toast.makeText(context, "¡Ruta guardada con éxito para uso offline!", android.widget.Toast.LENGTH_LONG).show()
+                    android.widget.Toast.makeText(context, "Ruta guardada al compte i disponible al telèfon.", android.widget.Toast.LENGTH_LONG).show()
 
                     // Limpiar la ruta en edición para dejar el mapa listo para un nuevo trazado
                     routeViewModel.clearRoute()

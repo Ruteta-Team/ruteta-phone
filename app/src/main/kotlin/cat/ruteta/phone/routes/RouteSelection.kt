@@ -155,7 +155,7 @@ fun SavedRouteEntity.toRouteDetail(): RouteDetail {
         title = title,
         distance = distStr,
         elevation = elevStr,
-        duration = if (estimatedDurationSeconds > 0) "${estimatedDurationSeconds / 3600}h ${(estimatedDurationSeconds % 3600) / 60}m" else "1h 30m",
+        duration = if (estimatedDurationSeconds > 0) "${estimatedDurationSeconds / 3600}h ${(estimatedDurationSeconds % 3600) / 60}m" else "No disponible",
         difficulty = difficulty,
         description = description ?: "",
         points = pointsList,

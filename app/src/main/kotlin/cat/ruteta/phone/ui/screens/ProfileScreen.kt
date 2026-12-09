@@ -60,9 +60,17 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import cat.ruteta.phone.data.UserProfile
-import cat.ruteta.phone.record.toSummary
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.lifecycle.viewmodel.compose.viewModel
+import cat.ruteta.phone.data.SesionStore
+import cat.ruteta.phone.data.activities.ActivityNetworkClient
+import cat.ruteta.phone.data.activities.RemoteProfileActivityRepository
+import cat.ruteta.phone.ui.viewmodel.ProfileActivitiesState
+import cat.ruteta.phone.ui.viewmodel.ProfileActivitiesViewModel
+import java.time.Instant
+import java.time.ZoneId
 import cat.ruteta.phone.routes.toDetail
-import cat.ruteta.phone.data.ActivityType
 import cat.ruteta.phone.ui.theme.DarkCardBackground
 import cat.ruteta.phone.ui.theme.DarkCardBorder
 import cat.ruteta.phone.ui.theme.DarkPurplePrimary
@@ -94,57 +102,6 @@ data class UserRouteItem(
     val points: List<LatLng> = emptyList(),
 )
 
-val sampleUserActivities: List<FeedPostItem>
-    get() = listOf(
-    FeedPostItem(
-        id = "user_act_1",
-        authorName = "Edu Aguiló",
-        authorInitials = "EA",
-        timeAgo = Fmt.activityDate(LocalDate.now().atTime(8, 30)
-            .atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()),
-        title = "Caminata por el Paseo Marítimo",
-        distance = "12,4 km",
-        pace = "4:52 /km",
-        duration = "1:00:32",
-        likesCount = 34,
-        commentsCount = 6,
-        activityType = ActivityType.WALKING,
-    ),
-    FeedPostItem(
-        id = "user_act_2",
-        authorName = "Edu Aguiló",
-        authorInitials = "EA",
-        timeAgo = Fmt.activityDate(LocalDate.now().minusDays(2).atTime(9, 0)
-            .atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()),
-        title = "Excursión al Castell de Bellver",
-        distance = "8,6 km",
-        pace = "5:30 /km",
-        duration = "47:18",
-        likesCount = 28,
-        commentsCount = 4,
-        activityType = ActivityType.WALKING,
-    ),
-)
-
-val sampleUserRoutes = listOf(
-    UserRouteItem(
-        id = "route_1",
-        title = "Circuito Na Burguesa - Puig de na Bauçà",
-        distance = "14,5 km",
-        elevation = "+520 m",
-        duration = "3 h 30 min",
-        difficulty = "Moderada",
-    ),
-    UserRouteItem(
-        id = "route_2",
-        title = "Ruta de los Miradores de Valldemossa",
-        distance = "9,2 km",
-        elevation = "+380 m",
-        duration = "2 h 15 min",
-        difficulty = "Fácil",
-    ),
-)
-
 @Composable
 fun ProfileScreen(
     modifier: Modifier = Modifier,
@@ -154,7 +111,39 @@ fun ProfileScreen(
     onNavigateToRecord: () -> Unit = {},
 ) {
     val context = LocalContext.current
+    val activitiesViewModel = if (LocalInspectionMode.current) {
+        null
+    } else {
+        viewModel<ProfileActivitiesViewModel>(key = "profile-activities:${userProfile.handle}") {
+            ProfileActivitiesViewModel(
+                RemoteProfileActivityRepository(ActivityNetworkClient.create(SesionStore(context))),
+            )
+        }
+    }
+    val activityState = activitiesViewModel?.state?.collectAsStateWithLifecycle()?.value
+        ?: ProfileActivitiesState.Loaded(emptyList())
+    val activities = (activityState as? ProfileActivitiesState.Loaded)?.activities
+    LaunchedEffect(activitiesViewModel) { activitiesViewModel?.loadActivities() }
     val savedRepo = remember(context) { SavedRouteRepository.create(context) }
+    var routeLoadError by remember { mutableStateOf<String?>(null) }
+    var routeLoading by remember { mutableStateOf(false) }
+    var routeRefresh by remember { mutableStateOf(0) }
+    val preview = LocalInspectionMode.current
+    LaunchedEffect(userProfile.handle, routeRefresh) {
+        if (!preview) {
+            routeLoading = true
+            routeLoadError = null
+            try {
+                savedRepo.downloadRoutes()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                routeLoadError = "No s'han pogut descarregar les rutes."
+            } finally {
+                routeLoading = false
+            }
+        }
+    }
     val savedRouteDetails by savedRepo.observeAllRouteDetails().collectAsStateWithLifecycle(initialValue = emptyList())
 
     val cardBg = if (isDark) DarkCardBackground else LightCardBackground
@@ -163,11 +152,10 @@ fun ProfileScreen(
     var selectedTab by remember { mutableStateOf(ProfileTabType.ACTIVIDADES) }
     var showMenu by remember { mutableStateOf(false) }
     var showLogoutDialog by remember { mutableStateOf(false) }
-    var openedActivity by remember { mutableStateOf<FeedPostItem?>(null) }
     var openedRoute by remember { mutableStateOf<UserRouteItem?>(null) }
 
     val savedRouteItems = remember(savedRouteDetails) {
-        savedRouteDetails.map { detail ->
+                savedRouteDetails.map { detail ->
             UserRouteItem(
                 id = detail.id,
                 title = "${detail.title} (Guardada)",
@@ -181,7 +169,7 @@ fun ProfileScreen(
     }
 
     val allUserRoutes = remember(savedRouteItems) {
-        savedRouteItems + sampleUserRoutes
+        savedRouteItems
     }
 
     val profileDetailMap = remember(savedRouteDetails) {
@@ -293,7 +281,7 @@ fun ProfileScreen(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceAround,
             ) {
-                StatItem(label = "Activitats", value = "248")
+                StatItem(label = "Activitats", value = activities?.size?.let { if (it >= 500) "500+" else it.toString() } ?: "—")
                 StatItem(label = "Seguidors", value = "1.204")
                 StatItem(label = "Seguint", value = "312")
             }
@@ -315,6 +303,11 @@ fun ProfileScreen(
                 val today = LocalDate.now()
                 val weekStart = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
                 val weekEnd = today.with(TemporalAdjusters.nextOrSame(DayOfWeek.SUNDAY))
+                val zone = ZoneId.systemDefault()
+                val weekActivities = activities?.filter { activity ->
+                    val date = Instant.ofEpochMilli(activity.startedAt).atZone(zone).toLocalDate()
+                    date >= weekStart && date <= weekEnd
+                }
                 val dateFormat = DateTimeFormatter.ofPattern("dd/MM")
                 val week = "${weekStart.format(dateFormat)} - ${weekEnd.format(dateFormat)}"
 
@@ -349,20 +342,62 @@ fun ProfileScreen(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
                         ) {
-                            MetricColumn(title = stringResource(R.string.metric_distance), value = "24,2 km")
-                            MetricColumn(title = stringResource(R.string.metric_time), value = "2 h 08 min")
-                            MetricColumn(title = stringResource(R.string.metric_elevation), value = "236 m")
+                            MetricColumn(title = stringResource(R.string.metric_distance), value = weekActivities?.let { Fmt.distanceKm(it.sumOf { activity -> activity.distanceMeters }.toDouble()) } ?: "—")
+                            MetricColumn(title = stringResource(R.string.metric_time), value = weekActivities?.let { Fmt.duration(it.sumOf { activity -> activity.activeDurationSeconds }) } ?: "—")
+                            MetricColumn(title = stringResource(R.string.metric_elevation), value = weekActivities?.let { Fmt.elevation(it.sumOf { activity -> activity.ascentMeters }.toDouble()) } ?: "—")
                         }
                     }
                 }
             }
 
-            // Lista de actividades del usuario (mismo diseño que en Feed)
-            items(sampleUserActivities, key = { it.id }) { activity ->
-                FeedPostCard(post = activity, isDark = isDark, onClick = { openedActivity = activity })
+            when (activityState) {
+                ProfileActivitiesState.NotLoaded, ProfileActivitiesState.Loading -> item {
+                    Text("Carregant les activitats…")
+                }
+                is ProfileActivitiesState.Error -> item {
+                    Column {
+                        Text(activityState.message)
+                        TextButton(onClick = { activitiesViewModel?.loadActivities() }) {
+                            Text("Tornar-ho a provar")
+                        }
+                    }
+                }
+                is ProfileActivitiesState.Loaded -> {
+                    if (activityState.activities.isEmpty()) {
+                        item { Text("Encara no tens cap activitat.") }
+                    }
+                    items(activityState.activities, key = { it.id }) { activity ->
+                        Card(modifier = Modifier.fillMaxWidth()) {
+                            Column(
+                                modifier = Modifier.padding(16.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Text(activity.title, fontWeight = FontWeight.Bold)
+                                Text(Fmt.activityDate(activity.startedAt))
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                    MetricColumn(stringResource(R.string.metric_distance), Fmt.distanceKm(activity.distanceMeters.toDouble()))
+                                    MetricColumn(stringResource(R.string.metric_time), Fmt.duration(activity.activeDurationSeconds))
+                                    MetricColumn(stringResource(R.string.metric_elevation), Fmt.elevation(activity.ascentMeters.toDouble()))
+                                }
+                            }
+                        }
+                    }
+                }
             }
         } else {
             // Pestaña de Rutas creadas por el usuario
+            if (routeLoading) item { Text("Carregant les rutes…") }
+            routeLoadError?.let { message ->
+                item {
+                    Column {
+                        Text(message)
+                        TextButton(onClick = { routeRefresh++ }) { Text("Tornar-ho a provar") }
+                    }
+                }
+            }
+            if (!routeLoading && routeLoadError == null && allUserRoutes.isEmpty()) {
+                item { Text("Encara no tens cap ruta.") }
+            }
             items(allUserRoutes, key = { it.id }) { route ->
                 UserRouteCard(route = route, isDark = isDark, onClick = { openedRoute = route })
             }
@@ -382,14 +417,6 @@ fun ProfileScreen(
             isDark = isDark,
         )
     }
-    }
-
-    openedActivity?.let { activity ->
-        ActivitySummarySheet(
-            summary = activity.toSummary(),
-            onDismiss = { openedActivity = null },
-            isDark = isDark,
-        )
     }
 
     // Diálogo emergente de confirmación de cierre de sesión
