@@ -45,8 +45,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import cat.ruteta.phone.record.ActivitySummary
 import cat.ruteta.phone.record.toSummary
-import cat.ruteta.phone.ui.components.ActivityType
-import cat.ruteta.phone.ui.components.HikerIcon
+import cat.ruteta.phone.data.ActivityType
+import cat.ruteta.phone.ui.components.WalkerIcon
 import cat.ruteta.phone.ui.components.RouteSketch
 import cat.ruteta.phone.ui.components.RunnerIcon
 import cat.ruteta.phone.ui.theme.DarkCardBackground
@@ -102,10 +102,10 @@ fun ActivitySummaryContent(
                 modifier = Modifier.size(44.dp).clip(CircleShape).background(pillBg),
                 contentAlignment = Alignment.Center,
             ) {
-                if (summary.type == ActivityType.CARRERA) {
+                if (summary.type == ActivityType.RUNNING) {
                     RunnerIcon(tint = Color.White, modifier = Modifier.size(26.dp))
                 } else {
-                    HikerIcon(tint = Color.White, modifier = Modifier.size(26.dp))
+                    WalkerIcon(tint = Color.White, modifier = Modifier.size(26.dp))
                 }
             }
             Spacer(Modifier.width(12.dp))

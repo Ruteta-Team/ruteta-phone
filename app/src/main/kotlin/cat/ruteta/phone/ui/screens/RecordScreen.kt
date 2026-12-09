@@ -42,8 +42,8 @@ import cat.ruteta.phone.gps.GpsTrackingManager
 import cat.ruteta.phone.gps.TrackingStatus
 import cat.ruteta.phone.record.RecordingManager
 import cat.ruteta.phone.routes.RouteSelectionManager
-import cat.ruteta.phone.ui.components.ActivityType
-import cat.ruteta.phone.ui.components.HikerIcon
+import cat.ruteta.phone.data.ActivityType
+import cat.ruteta.phone.ui.components.RunnerIcon
 import cat.ruteta.phone.ui.components.WalkerIcon
 import cat.ruteta.phone.ui.theme.DarkCardBorder
 import cat.ruteta.phone.ui.theme.DarkPurplePrimary
@@ -56,7 +56,7 @@ import kotlin.math.roundToInt
 
 /**
  * Pestaña Grabar. Según el estado global de [RecordingManager] enseña:
- *  1. elegir actividad (Correr / Andar)
+ *  1. elegir actividad (Córrer / Caminar)
  *  2. la actividad realizándose
  *  3. el resumen final para guardar o descartar
  *
@@ -244,22 +244,22 @@ private fun RecordPickerScreen(
                     Spacer(modifier = Modifier.height(12.dp))
                 }
 
-                // Opción 1: Caminar
+
                 ActivityRecordOptionCard(
-                    title = "Caminar",
-                    activityType = ActivityType.CAMINAR,
+                    title = ActivityType.RUNNING.label,
+                    activityType = ActivityType.RUNNING,
                     isDark = isDark,
-                    onClick = { onStartRecording(ActivityType.CAMINAR) },
+                    onClick = { onStartRecording(ActivityType.RUNNING) },
                 )
 
                 Spacer(modifier = Modifier.height(16.dp))
 
-                // Opción 2: Excursión
+
                 ActivityRecordOptionCard(
-                    title = "Excursión",
-                    activityType = ActivityType.EXCURSION,
+                    title = ActivityType.WALKING.label,
+                    activityType = ActivityType.WALKING,
                     isDark = isDark,
-                    onClick = { onStartRecording(ActivityType.EXCURSION) },
+                    onClick = { onStartRecording(ActivityType.WALKING) },
                 )
             }
         }
@@ -295,13 +295,13 @@ fun ActivityRecordOptionCard(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                if (activityType == ActivityType.CAMINAR) {
+                if (activityType == ActivityType.WALKING) {
                     WalkerIcon(
                         tint = iconTint,
                         modifier = Modifier.size(36.dp),
                     )
                 } else {
-                    HikerIcon(
+                    RunnerIcon(
                         tint = iconTint,
                         modifier = Modifier.size(36.dp),
                     )

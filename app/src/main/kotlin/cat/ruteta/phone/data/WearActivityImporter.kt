@@ -47,7 +47,7 @@ internal class WearActivityImporter(private val database: RutetaRoomDb) {
                 dao.insertHeartRateSamples(imported.samples)
                 true
             } else {
-                existing == activity.copy(
+                existing.copy(activityType = ActivityType.fromStored(existing.activityType)?.name) == activity.copy(
                     syncStatus = existing.syncStatus,
                     attempts = existing.attempts,
                     lastError = existing.lastError,
@@ -68,8 +68,7 @@ internal class WearActivityImporter(private val database: RutetaRoomDb) {
         val id = root.string("id")
         require(UUID.fromString(id).toString().equals(id, ignoreCase = true))
         require(root.string("source") == "WEAR")
-        val type = root.string("activityType")
-        require(type == "CARRERA" || type == "EXCURSION")
+        val type = requireNotNull(ActivityType.fromStored(root.string("activityType"))).name
         val startedAt = root.number("startedAt").long
         val endedAt = root.number("endedAt").long
         require(endedAt >= startedAt)

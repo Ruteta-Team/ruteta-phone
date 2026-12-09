@@ -14,7 +14,7 @@ import cat.ruteta.phone.gps.GpsTrackingManager
 import cat.ruteta.phone.recording.ActivityRecorder
 import cat.ruteta.phone.recording.RecorderState
 import cat.ruteta.phone.routes.LatLng
-import cat.ruteta.phone.ui.components.ActivityType
+import cat.ruteta.phone.data.ActivityType
 import cat.ruteta.phone.ui.util.Fmt
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -144,7 +144,7 @@ class RecordingSession(
         val seconds = accumulatedMs / 1000
         val km = distanceMeters / 1000.0
         val fastest = splitSeconds.minOrNull()?.coerceAtLeast(1)
-        val kind = if (type == ActivityType.CARRERA) "Carrera" else "Excursión"
+        val kind = type.label
         val part = when {
             startedAt.hour < 12 -> "de mañana"
             startedAt.hour < 20 -> "de tarde"
@@ -247,5 +247,5 @@ object RecordingManager {
     }
 
     private fun typeOf(name: String?): ActivityType =
-        ActivityType.entries.firstOrNull { it.name == name } ?: ActivityType.EXCURSION
+        ActivityType.fromStored(name) ?: ActivityType.WALKING
 }

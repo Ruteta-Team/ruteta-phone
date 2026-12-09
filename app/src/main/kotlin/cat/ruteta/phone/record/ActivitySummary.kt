@@ -1,7 +1,7 @@
 package cat.ruteta.phone.record
 
 import cat.ruteta.phone.routes.LatLng
-import cat.ruteta.phone.ui.components.ActivityType
+import cat.ruteta.phone.data.ActivityType
 import cat.ruteta.phone.ui.screens.FeedPostItem
 import cat.ruteta.phone.ui.util.Fmt
 import kotlin.math.floor
@@ -32,8 +32,7 @@ data class ActivitySummary(
 )
 
 fun estimateCalories(km: Double, type: ActivityType): String =
-    "≈ ${(km * if (type == ActivityType.CARRERA) 65 else 50).roundToInt()} kcal"
-    "≈ ${(km * if (type == ActivityType.CAMINAR) 65 else 50).roundToInt()} kcal"
+    "≈ ${(km * if (type == ActivityType.RUNNING) 65 else 50).roundToInt()} kcal"
 
 /**
  * Resumen a partir de una publicación del Feed.

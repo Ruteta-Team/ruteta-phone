@@ -51,7 +51,7 @@ import androidx.compose.ui.unit.sp
 import cat.ruteta.phone.data.UserProfile
 import cat.ruteta.phone.record.toSummary
 import cat.ruteta.phone.routes.toDetail
-import cat.ruteta.phone.ui.components.ActivityType
+import cat.ruteta.phone.data.ActivityType
 import cat.ruteta.phone.ui.theme.DarkCardBackground
 import cat.ruteta.phone.ui.theme.DarkCardBorder
 import cat.ruteta.phone.ui.theme.DarkPurplePrimary
@@ -93,7 +93,7 @@ val sampleUserActivities = listOf(
         duration = "1:00:32",
         likesCount = 34,
         commentsCount = 6,
-        activityType = ActivityType.CAMINAR,
+        activityType = ActivityType.WALKING,
     ),
     FeedPostItem(
         id = "user_act_2",
@@ -106,7 +106,7 @@ val sampleUserActivities = listOf(
         duration = "47:18",
         likesCount = 28,
         commentsCount = 4,
-        activityType = ActivityType.EXCURSION,
+        activityType = ActivityType.WALKING,
     ),
 )
 

@@ -1,6 +1,9 @@
 package cat.ruteta.phone.ui.components
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.DirectionsRun
+import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -12,9 +15,11 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.dp
 
-enum class ActivityType {
-    CAMINAR,
-    EXCURSION
+
+
+@Composable
+fun RunnerIcon(tint: Color, modifier: Modifier = Modifier) {
+    Icon(Icons.AutoMirrored.Filled.DirectionsRun, contentDescription = null, modifier = modifier, tint = tint)
 }
 
 @Composable
