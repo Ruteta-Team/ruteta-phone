@@ -188,8 +188,8 @@ fun UserRouteItem.toDetail(): RouteDetail {
         elevation = elevation,
         duration = duration,
         difficulty = difficulty,
-        description = "Ruta circular de dificultad ${difficulty.lowercase()}. " +
-            "Descripción de ejemplo: aquí irá el texto que escriba el autor de la ruta.",
+        description = "Ruta circular de dificultat ${difficulty.lowercase()}. " +
+            "Aquí pots escriure una descripció de la ruta.",
         points = sampleLoop(SAMPLE_CENTERS[id] ?: DEFAULT_CENTER, km),
         elevationProfile = sampleProfile(gain),
     )

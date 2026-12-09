@@ -66,10 +66,10 @@ import cat.ruteta.phone.ui.theme.LightNavBarBackground
 import cat.ruteta.phone.ui.theme.PurplePrimary
 
 sealed class BottomBarScreen(val route: String, val title: String, val icon: ImageVector) {
-    object Feed : BottomBarScreen("feed", "Feed", Icons.Default.Timeline)
-    object Mapas : BottomBarScreen("mapas", "Mapas", Icons.Default.LocationOn)
-    object Grabar : BottomBarScreen("grabar", "Grabar", Icons.Default.RadioButtonChecked)
-    object Buscar : BottomBarScreen("buscar", "Buscar", Icons.Default.Search)
+    object Feed : BottomBarScreen("feed", "Inici", Icons.Default.Timeline)
+    object Mapas : BottomBarScreen("mapas", "Mapa", Icons.Default.LocationOn)
+    object Grabar : BottomBarScreen("grabar", "Activitat nova", Icons.Default.RadioButtonChecked)
+    object Buscar : BottomBarScreen("buscar", "Biblioteca", Icons.Default.Search)
     object Perfil : BottomBarScreen("profile", "Perfil", Icons.Default.Person)
 }
 
@@ -234,7 +234,7 @@ fun MainScaffold(authViewModel: AuthViewModel = viewModel()) {
                         } else {
                             Toast.makeText(
                                 context,
-                                "Para grabar hace falta el permiso de ubicación precisa",
+                                "Per registrar una activitat es necessita el permís d'ubicació precisa.",
                                 Toast.LENGTH_LONG,
                             ).show()
                         }

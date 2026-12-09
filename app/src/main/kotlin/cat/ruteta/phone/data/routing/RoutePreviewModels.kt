@@ -3,8 +3,8 @@ package cat.ruteta.phone.data.routing
 import com.google.gson.annotations.SerializedName
 
 enum class RoutingProfile(val apiValue: String, val label: String) {
-    FOOT_WALKING("foot-walking", "A pie"),
-    FOOT_HIKING("foot-hiking", "Senderismo"),
+    FOOT_WALKING("foot-walking", "Caminar"),
+    FOOT_HIKING("foot-hiking", "Senderisme"),
 }
 
 data class WaypointDto(

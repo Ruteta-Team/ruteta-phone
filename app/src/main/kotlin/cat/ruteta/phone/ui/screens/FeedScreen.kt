@@ -66,6 +66,7 @@ import cat.ruteta.phone.ui.theme.MapRouteLight
 import cat.ruteta.phone.ui.theme.PurpleDarkPill
 import cat.ruteta.phone.ui.theme.PurplePrimary
 import cat.ruteta.phone.ui.theme.RutetaTheme
+import cat.ruteta.phone.ui.util.Fmt
 
 data class FeedPostItem(
     val id: String,
@@ -81,12 +82,14 @@ data class FeedPostItem(
     val activityType: ActivityType = ActivityType.WALKING,
 )
 
-val sampleFeedPosts = listOf(
+val sampleFeedPosts: List<FeedPostItem>
+    get() = listOf(
     FeedPostItem(
         id = "1",
         authorName = "Xesc Ferrer",
         authorInitials = "XF",
-        timeAgo = "Hoy, 07:12",
+        timeAgo = Fmt.activityDate(java.time.LocalDate.now().atTime(7, 12)
+            .atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()),
         title = "Paseo por Son Moix",
         distance = "10,4 km",
         pace = "5:14 /km",
@@ -99,7 +102,8 @@ val sampleFeedPosts = listOf(
         id = "2",
         authorName = "Maria Coll",
         authorInitials = "MC",
-        timeAgo = "Ayer, 18:45",
+        timeAgo = Fmt.activityDate(java.time.LocalDate.now().minusDays(1).atTime(18, 45)
+            .atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()),
         title = "Caminata Serra de Tramuntana",
         distance = "18,2 km",
         pace = "6:05 /km",
@@ -157,10 +161,10 @@ fun FeedHeader(isDark: Boolean) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            text = "Feed",
+            text = "ruteta.",
             fontSize = 32.sp,
             fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onBackground,
+            color = if (isDark==true) PurplePrimary else DarkPurplePrimary,
         )
 
         // Botón de campana con indicador de notificación
@@ -286,9 +290,9 @@ fun FeedPostCard(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                MetricItem(title = "Distancia", value = post.distance)
-                MetricItem(title = "Ritmo", value = post.pace)
-                MetricItem(title = "Tiempo", value = post.duration)
+                MetricItem(title = "Distància", value = post.distance)
+                MetricItem(title = "Ritme", value = post.pace)
+                MetricItem(title = "Temps", value = post.duration)
             }
 
             Spacer(modifier = Modifier.height(14.dp))

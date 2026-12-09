@@ -1,5 +1,8 @@
 package cat.ruteta.phone.ui.screens
 
+import androidx.compose.ui.res.stringResource
+import cat.ruteta.phone.R
+
 import android.content.res.Configuration
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -62,6 +65,7 @@ import cat.ruteta.phone.ui.theme.MapRouteLight
 import cat.ruteta.phone.ui.theme.PurpleDarkPill
 import cat.ruteta.phone.ui.theme.PurplePrimary
 import cat.ruteta.phone.ui.theme.RutetaTheme
+import cat.ruteta.phone.ui.util.Fmt
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -81,12 +85,14 @@ data class UserRouteItem(
     val difficulty: String,
 )
 
-val sampleUserActivities = listOf(
+val sampleUserActivities: List<FeedPostItem>
+    get() = listOf(
     FeedPostItem(
         id = "user_act_1",
         authorName = "Edu Aguiló",
         authorInitials = "EA",
-        timeAgo = "Hoy, 08:30",
+        timeAgo = Fmt.activityDate(LocalDate.now().atTime(8, 30)
+            .atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()),
         title = "Caminata por el Paseo Marítimo",
         distance = "12,4 km",
         pace = "4:52 /km",
@@ -99,7 +105,8 @@ val sampleUserActivities = listOf(
         id = "user_act_2",
         authorName = "Edu Aguiló",
         authorInitials = "EA",
-        timeAgo = "Hace 2 días",
+        timeAgo = Fmt.activityDate(LocalDate.now().minusDays(2).atTime(9, 0)
+            .atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()),
         title = "Excursión al Castell de Bellver",
         distance = "8,6 km",
         pace = "5:30 /km",
@@ -198,7 +205,7 @@ fun ProfileScreen(
                         onDismissRequest = { showMenu = false },
                     ) {
                         DropdownMenuItem(
-                            text = { Text("Cerrar sesión", color = MaterialTheme.colorScheme.error) },
+                            text = { Text("Tancar sessió", color = MaterialTheme.colorScheme.error) },
                             onClick = {
                                 showMenu = false
                                 showLogoutDialog = true
@@ -250,9 +257,9 @@ fun ProfileScreen(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceAround,
             ) {
-                StatItem(label = "Actividades", value = "248")
-                StatItem(label = "Seguidores", value = "1.204")
-                StatItem(label = "Siguiendo", value = "312")
+                StatItem(label = "Activitats", value = "248")
+                StatItem(label = "Seguidors", value = "1.204")
+                StatItem(label = "Seguint", value = "312")
             }
         }
 
@@ -288,7 +295,7 @@ fun ProfileScreen(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text(
-                                text = "Esta semana",
+                                text = "Resum setmanal",
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 18.sp,
                                 color = MaterialTheme.colorScheme.onBackground,
@@ -306,9 +313,9 @@ fun ProfileScreen(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
                         ) {
-                            MetricColumn(title = "Distancia", value = "24,2 km")
-                            MetricColumn(title = "Tiempo", value = "2 h 08 min")
-                            MetricColumn(title = "Desnivel", value = "236 m")
+                            MetricColumn(title = stringResource(R.string.metric_distance), value = "24,2 km")
+                            MetricColumn(title = stringResource(R.string.metric_time), value = "2 h 08 min")
+                            MetricColumn(title = stringResource(R.string.metric_elevation), value = "236 m")
                         }
                     }
                 }
@@ -348,8 +355,8 @@ fun ProfileScreen(
     if (showLogoutDialog) {
         AlertDialog(
             onDismissRequest = { showLogoutDialog = false },
-            title = { Text(text = "Cerrar sesión") },
-            text = { Text(text = "¿Estás seguro de que quieres cerrar sesión?") },
+            title = { Text(text = "Tancar sessió") },
+            text = { Text(text = "Segur que vols sortir de ruteta?") },
             confirmButton = {
                 TextButton(
                     onClick = {
@@ -357,12 +364,12 @@ fun ProfileScreen(
                         onLogout()
                     },
                 ) {
-                    Text("Sí, cerrar sesión", color = MaterialTheme.colorScheme.primary)
+                    Text("Sí, tancar sessió", color = MaterialTheme.colorScheme.primary)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showLogoutDialog = false }) {
-                    Text("Cancelar", color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.7f))
+                    Text("Tornar enrere", color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.7f))
                 }
             },
         )
@@ -392,8 +399,8 @@ fun ProfileTabsSegment(
             horizontalArrangement = Arrangement.SpaceEvenly,
         ) {
             val tabs = listOf(
-                ProfileTabType.ACTIVIDADES to "Actividades",
-                ProfileTabType.RUTAS to "Rutas",
+                ProfileTabType.ACTIVIDADES to "Activitats",
+                ProfileTabType.RUTAS to "Rutes",
             )
 
             tabs.forEach { (tab, title) ->
@@ -479,9 +486,9 @@ fun UserRouteCard(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                MetricItem(title = "Distancia", value = route.distance)
-                MetricItem(title = "Desnivel", value = route.elevation)
-                MetricItem(title = "Tiempo est.", value = route.duration)
+                MetricItem(title = stringResource(R.string.metric_distance), value = route.distance)
+                MetricItem(title = stringResource(R.string.metric_elevation), value = route.elevation)
+                MetricItem(title = stringResource(R.string.metric_estimated_time), value = route.duration)
             }
 
             Spacer(modifier = Modifier.height(14.dp))
@@ -503,13 +510,13 @@ fun UserRouteCard(
                 ) {
                     Icon(
                         imageVector = Icons.Default.Navigation,
-                        contentDescription = "Ver ruta",
+                        contentDescription = "Veure ruta",
                         tint = Color.White,
                         modifier = Modifier.size(18.dp),
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = "Ver ruta",
+                        text = "Veure ruta",
                         color = Color.White,
                         fontWeight = FontWeight.Bold,
                         fontSize = 14.sp,

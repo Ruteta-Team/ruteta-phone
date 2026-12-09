@@ -5,7 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -25,8 +25,6 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import cat.ruteta.phone.R
-import cat.ruteta.phone.ui.theme.LoginButtonLight
-import cat.ruteta.phone.ui.theme.LoginButtonText
 import cat.ruteta.phone.ui.theme.RutetaTheme
 
 @Composable
@@ -57,24 +55,29 @@ fun WelcomeScreen(
         }
 
         // Botones inferiores
-        Row(
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .align(Alignment.BottomCenter)
-                .padding(bottom = 32.dp),
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
+                .fillMaxHeight(0.25f)
+                .align(Alignment.BottomCenter),
+            verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
         ) {
             Button(
                 onClick = onNavigateToLogin,
-                colors = ButtonDefaults.buttonColors(containerColor = LoginButtonLight),
+                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
                 modifier = Modifier
-                    .weight(1f)
+                    .fillMaxWidth()
                     .height(56.dp),
                 shape = MaterialTheme.shapes.medium,
             ) {
+                Image(
+                    painter = painterResource(R.drawable.ic_google),
+                    contentDescription = null,
+                    modifier = Modifier.padding(end = 12.dp).size(20.dp),
+                )
                 Text(
-                    text = "LOG IN",
-                    color = LoginButtonText,
+                    text = "Continueu amb Google",
+                    color = Color.White,
                     fontWeight = FontWeight.Bold,
                     fontSize = 16.sp,
                 )
@@ -82,15 +85,15 @@ fun WelcomeScreen(
 
             Button(
                 onClick = onNavigateToRegister,
-                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
+                colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent),
                 modifier = Modifier
-                    .weight(1f)
+                    .fillMaxWidth()
                     .height(56.dp),
                 shape = MaterialTheme.shapes.medium,
             ) {
                 Text(
-                    text = "REGISTER",
-                    color = Color.White,
+                    text = "No teniu cap compte? Creeu-ne un",
+                    color = MaterialTheme.colorScheme.primary,
                     fontWeight = FontWeight.Bold,
                     fontSize = 16.sp,
                 )

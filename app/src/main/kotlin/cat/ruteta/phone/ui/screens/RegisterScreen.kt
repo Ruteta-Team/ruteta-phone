@@ -74,7 +74,7 @@ fun RegisterUsernameScreen(
         Spacer(modifier = Modifier.height(24.dp))
 
         Text(
-            text = "Nombre de usuario",
+            text = "Nom d'usuari",
             fontSize = 32.sp,
             fontWeight = FontWeight.Bold,
             fontFamily = FontFamily.Serif,
@@ -84,7 +84,7 @@ fun RegisterUsernameScreen(
         Spacer(modifier = Modifier.height(12.dp))
 
         Text(
-            text = "Hola, ${account.name}. Elige cómo quieres que te encuentren en Ruteta.",
+            text = "Hola, ${account.name}. Tria com vols que t'identifiquin a la comunitat de Ruteta.",
             fontSize = 16.sp,
             color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.7f),
         )
@@ -100,7 +100,7 @@ fun RegisterUsernameScreen(
             enabled = !isLoading,
             prefix = { Text("@") },
             placeholder = {
-                Text("eduaguiloo", color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.5f))
+                Text("usuari", color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.5f))
             },
             supportingText = { Text(text = UsernameRules.HINT) },
             keyboardOptions = KeyboardOptions(
@@ -131,24 +131,25 @@ fun RegisterUsernameScreen(
                     strokeWidth = 2.dp,
                 )
             } else {
-                Text(text = "SIGN UP", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = Color.White)
+                Text(text = "Registrar-me", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = Color.White)
             }
         }
 
         Spacer(modifier = Modifier.height(16.dp))
 
         Text(
-            text = "Creando la cuenta, aceptas los Términos de Servicio y Política de Privacidad de Ruteta.",
+            text = "Registrant-te, acceptas la política de privacitat i tractament de dades de Ruteta.",
             fontSize = 12.sp,
             color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.7f),
         )
     }
 }
 
+//ESTO ES UNA PREVIEW ENTIENDO?
 @Preview(showBackground = true)
 @Composable
 fun RegisterUsernameScreenPreview() {
     RutetaTheme {
-        RegisterUsernameScreen(account = GoogleAccount(email = "edu@gmail.com", name = "Edu Aguiló", idToken = ""))
+        RegisterUsernameScreen(account = GoogleAccount(email = "ruteter@gmail.com", name = "ruteter", idToken = ""))
     }
 }

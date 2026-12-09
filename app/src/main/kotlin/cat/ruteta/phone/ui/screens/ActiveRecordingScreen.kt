@@ -1,5 +1,8 @@
 package cat.ruteta.phone.ui.screens
 
+import androidx.compose.ui.res.stringResource
+import cat.ruteta.phone.R
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -53,7 +56,7 @@ import cat.ruteta.phone.ui.theme.LightCardBackground
 import cat.ruteta.phone.ui.theme.LightCardBorder
 import cat.ruteta.phone.ui.theme.PurpleDarkPill
 import cat.ruteta.phone.ui.util.Fmt
-import kotlin.math.roundToInt
+
 
 /** Pantalla de la actividad realizándose: mapa en vivo + cronómetro, métricas y controles. */
 @Composable
@@ -119,7 +122,7 @@ fun ActiveRecordingScreen(
             ) {
                 // Cronómetro
                 Text(
-                    text = if (session.isPaused) "EN PAUSA" else "TIEMPO",
+                    text = if (session.isPaused) "Activitat pausada" else stringResource(R.string.metric_time),
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Bold,
                     color = if (session.isPaused) Color(0xFFF59E0B)
@@ -136,9 +139,9 @@ fun ActiveRecordingScreen(
 
                 // Métricas
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    LiveMetric("Distancia", Fmt.distanceKm(session.distanceMeters))
-                    LiveMetric("Ritmo", Fmt.paceFor(session.distanceMeters, seconds))
-                    LiveMetric("Desnivel", Fmt.elevation(session.elevationGain))
+                    LiveMetric(stringResource(R.string.metric_distance), Fmt.distanceKm(session.distanceMeters))
+                    LiveMetric(stringResource(R.string.metric_pace), Fmt.paceFor(session.distanceMeters, seconds))
+                    LiveMetric(stringResource(R.string.metric_elevation), Fmt.elevation(session.elevationGain))
                 }
 
                 Spacer(Modifier.height(20.dp))
@@ -165,7 +168,7 @@ fun ActiveRecordingScreen(
                         ) {
                             Icon(Icons.Default.PlayArrow, contentDescription = null, tint = Color.White)
                             Spacer(Modifier.width(6.dp))
-                            Text("REANUDAR", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = Color.White)
+                            Text("Reiniciar", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = Color.White)
                         }
                         Button(
                             onClick = { confirmFinish = true },
@@ -175,7 +178,7 @@ fun ActiveRecordingScreen(
                         ) {
                             Icon(Icons.Default.Stop, contentDescription = null, tint = Color.White)
                             Spacer(Modifier.width(6.dp))
-                            Text("FINALIZAR", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = Color.White)
+                            Text("Finalitzar", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = Color.White)
                         }
                     }
                 }
@@ -186,17 +189,17 @@ fun ActiveRecordingScreen(
     if (confirmFinish) {
         AlertDialog(
             onDismissRequest = { confirmFinish = false },
-            title = { Text("¿Finalizar la actividad?") },
-            text = { Text("Verás el resumen y podrás guardarla o descartarla.") },
+            title = { Text("Finalitzar l'activitat?") },
+            text = { Text("Segur que vols acabar aquesta activitat?") },
             confirmButton = {
                 TextButton(onClick = {
                     confirmFinish = false
                     onFinish()
-                }) { Text("Finalizar", color = MaterialTheme.colorScheme.primary) }
+                }) { Text("Finalitzar", color = MaterialTheme.colorScheme.primary) }
             },
             dismissButton = {
                 TextButton(onClick = { confirmFinish = false }) {
-                    Text("Seguir", color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.7f))
+                    Text("Continuar", color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.7f))
                 }
             },
         )
@@ -229,13 +232,7 @@ private fun GpsStatusChip(isDark: Boolean) {
     val accuracy = last?.takeIf { it.hasAccuracy() }?.accuracy
     val tracking = status == TrackingStatus.Tracking
     val accurate = tracking && last?.let(GpsTrackingManager::isAccurate) == true
-    val label = when {
-        status is TrackingStatus.Error -> "GPS no disponible"
-        !tracking -> "GPS inactivo"
-        accuracy == null -> "Buscando señal GPS"
-        accurate -> "GPS preciso · ±${accuracy.roundToInt()} m"
-        else -> "GPS impreciso · ±${accuracy.roundToInt()} m"
-    }
+    val label = Fmt.gpsStatusLabel(status, tracking, accuracy, accurate)
 
     Surface(
         shape = RoundedCornerShape(50.dp),

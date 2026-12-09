@@ -1,5 +1,8 @@
 package cat.ruteta.phone.ui.screens
 
+import androidx.compose.ui.res.stringResource
+import cat.ruteta.phone.R
+
 import android.content.res.Configuration
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -141,7 +144,7 @@ fun ActivitySummaryContent(
 
         // Distancia destacada
         Text(
-            text = "Distancia",
+            text = stringResource(R.string.metric_distance),
             fontSize = 13.sp,
             color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f),
         )
@@ -155,20 +158,20 @@ fun ActivitySummaryContent(
         Spacer(Modifier.height(16.dp))
 
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            SummaryStat("Tiempo", summary.duration, Icons.Default.Timer, pillBg, Modifier.weight(1f))
-            SummaryStat("Ritmo medio", summary.pace, Icons.Default.Speed, pillBg, Modifier.weight(1f))
+            SummaryStat(stringResource(R.string.metric_total_time), summary.duration, Icons.Default.Timer, pillBg, Modifier.weight(1f))
+            SummaryStat(stringResource(R.string.metric_average_pace), summary.pace, Icons.Default.Speed, pillBg, Modifier.weight(1f))
         }
         Spacer(Modifier.height(12.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            SummaryStat("Desnivel", summary.elevation, Icons.Default.Terrain, pillBg, Modifier.weight(1f))
-            SummaryStat("Calorías (est.)", summary.calories, Icons.Default.LocalFireDepartment, pillBg, Modifier.weight(1f))
+            SummaryStat(stringResource(R.string.metric_elevation), summary.elevation, Icons.Default.Terrain, pillBg, Modifier.weight(1f))
+            SummaryStat(stringResource(R.string.metric_calories), summary.calories, Icons.Default.LocalFireDepartment, pillBg, Modifier.weight(1f))
         }
 
         // Parciales por kilómetro
         if (summary.splits.isNotEmpty()) {
             Spacer(Modifier.height(24.dp))
             Text(
-                text = "Parciales",
+                text = "Parcials",
                 fontWeight = FontWeight.Bold,
                 fontSize = 18.sp,
                 color = MaterialTheme.colorScheme.onBackground,
@@ -265,7 +268,7 @@ fun FinishedActivityScreen(
             .padding(horizontal = 20.dp, vertical = 16.dp),
     ) {
         Text(
-            text = "Resumen de la actividad",
+            text = "Resum de l'activitat",
             fontSize = 28.sp,
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.onBackground,

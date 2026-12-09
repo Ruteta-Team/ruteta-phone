@@ -52,7 +52,7 @@ import cat.ruteta.phone.ui.theme.LightCardBorder
 import cat.ruteta.phone.ui.theme.PurpleDarkPill
 import cat.ruteta.phone.ui.theme.PurplePrimary
 import cat.ruteta.phone.ui.theme.RutetaTheme
-import kotlin.math.roundToInt
+import cat.ruteta.phone.ui.util.Fmt
 
 /**
  * Pestaña Grabar. Según el estado global de [RecordingManager] enseña:
@@ -114,13 +114,7 @@ private fun RecordPickerScreen(
     val accuracy = lastLocation?.takeIf { it.hasAccuracy() }?.accuracy
     val isTracking = trackingStatus == TrackingStatus.Tracking
     val isGpsAccurate = isTracking && lastLocation?.let(GpsTrackingManager::isAccurate) == true
-    val gpsLabel = when {
-        trackingStatus is TrackingStatus.Error -> "GPS no disponible"
-        !isTracking -> "GPS inactivo"
-        accuracy == null -> "Buscando señal GPS"
-        isGpsAccurate -> "GPS preciso · ±${accuracy.roundToInt()} m"
-        else -> "GPS impreciso · ±${accuracy.roundToInt()} m"
-    }
+    val gpsLabel = Fmt.gpsStatusLabel(trackingStatus, isTracking, accuracy, isGpsAccurate)
 
     Box(
         modifier = modifier
@@ -301,7 +295,7 @@ fun ActivityRecordOptionCard(
                         modifier = Modifier.size(36.dp),
                     )
                 } else {
-                    RunnerIcon(
+                     RunnerIcon(
                         tint = iconTint,
                         modifier = Modifier.size(36.dp),
                     )

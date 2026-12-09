@@ -6,8 +6,7 @@ import java.text.Normalizer
 object UsernameRules {
     const val MIN_LENGTH = 3
     const val MAX_LENGTH = 20
-
-    const val HINT = "Entre $MIN_LENGTH y $MAX_LENGTH caracteres: letras, números, \".\" y \"_\"."
+    const val HINT = "Entre $MIN_LENGTH y $MAX_LENGTH caràcters: lletres, números, \".\" i \"_\"."
 
     /** Pasa a minúsculas y elimina todo lo que no sea a-z, 0-9, "." o "_". */
     fun sanitize(input: String): String =
@@ -17,9 +16,9 @@ object UsernameRules {
 
     /** Devuelve el mensaje de error, o `null` si el nombre de usuario es válido. */
     fun validate(username: String): String? = when {
-        username.length < MIN_LENGTH -> "Debe tener al menos $MIN_LENGTH caracteres."
-        username.length > MAX_LENGTH -> "Debe tener como máximo $MAX_LENGTH caracteres."
-        sanitize(username) != username -> "Solo se permiten letras, números, \".\" y \"_\"."
+        username.length < MIN_LENGTH -> "Ha de tenir com a mínim $MIN_LENGTH caràcters."
+        username.length > MAX_LENGTH -> "Ha de tenir com a màxim $MAX_LENGTH caràcters."
+        sanitize(username) != username -> "Només s'accepten lletres, números, \".\" i \"_\"."
         else -> null
     }
 

@@ -1,11 +1,45 @@
 package cat.ruteta.phone.ui.util
 
+import java.time.Clock
+import java.time.Instant
+import java.time.format.DateTimeFormatter
+import java.time.temporal.ChronoUnit
 import java.util.Locale
 import kotlin.math.roundToInt
 
 /** Formato de números tal y como los muestra el Feed: "10,4 km", "5:14 /km", "54:31". */
 object Fmt {
     private val es: Locale = Locale.forLanguageTag("es-ES")
+    private val ca = Locale.forLanguageTag("ca")
+    private val timeFormat = DateTimeFormatter.ofPattern("HH:mm", ca)
+    private val dateFormat = DateTimeFormatter.ofPattern("d MMM yyyy", ca)
+
+    /** Formats epoch milliseconds relative to today in the clock's time zone. */
+    fun activityDate(timestampMillis: Long, clock: Clock = Clock.systemDefaultZone()): String {
+        val dateTime = Instant.ofEpochMilli(timestampMillis).atZone(clock.zone)
+        val today = Instant.now(clock).atZone(clock.zone).toLocalDate()
+        val dayLabel = when (ChronoUnit.DAYS.between(dateTime.toLocalDate(), today)) {
+            0L -> "Avui"
+            1L -> "Ahir"
+            2L -> "Abans-d’ahir"
+            else -> dateTime.format(dateFormat)
+        }
+        return "$dayLabel, ${dateTime.format(timeFormat)}"
+    }
+
+    /** Shared GPS wording; accuracy is classified by GpsTrackingManager at the call site. */
+    fun gpsStatusLabel(
+        status: cat.ruteta.phone.gps.TrackingStatus,
+        tracking: Boolean,
+        accuracy: Float?,
+        accurate: Boolean,
+    ): String = when {
+        status is cat.ruteta.phone.gps.TrackingStatus.Error -> "GPS no disponible"
+        !tracking -> "GPS inactiu"
+        accuracy == null || !accuracy.isFinite() || accuracy < 0f -> "Cercant senyal GPS"
+        accurate -> "GPS precís · ±${accuracy.roundToInt()} m"
+        else -> "GPS imprecís · ±${accuracy.roundToInt()} m"
+    }
 
     fun distanceKm(meters: Double): String = String.format(es, "%.1f km", meters / 1000.0)
 

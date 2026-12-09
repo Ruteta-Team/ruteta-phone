@@ -1,4 +1,12 @@
 <resources>
     <string name="app_name">Ruteta</string>
     <string name="google_web_client_id" translatable="false">878274850077-2n42odm6v25380a64a4iv9kq7n98gv6s.apps.googleusercontent.com</string>
+    <string name="metric_distance">Distància</string>
+    <string name="metric_pace">Ritme</string>
+    <string name="metric_elevation">Desnivell</string>
+    <string name="metric_time">Temps</string>
+    <string name="metric_total_time">Temps total</string>
+    <string name="metric_estimated_time">Temps estimat</string>
+    <string name="metric_average_pace">Ritme mitjà</string>
+    <string name="metric_calories">Calories</string>
 </resources>

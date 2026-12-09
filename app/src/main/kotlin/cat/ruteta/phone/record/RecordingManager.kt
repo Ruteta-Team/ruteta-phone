@@ -146,16 +146,18 @@ class RecordingSession(
         val fastest = splitSeconds.minOrNull()?.coerceAtLeast(1)
         val kind = type.label
         val part = when {
-            startedAt.hour < 12 -> "de mañana"
-            startedAt.hour < 20 -> "de tarde"
-            else -> "de noche"
+            startedAt.hour < 12 -> "del matí"
+            startedAt.hour < 20 -> "de l'horabaixa"
+            else -> "del vespre"
         }
         return ActivitySummary(
             id = activityId,
             title = "$kind $part",
             type = type,
-            authorName = "Tú",
-            whenLabel = String.format("Hoy, %02d:%02d", startedAt.hour, startedAt.minute),
+            authorName = "Tu",
+            whenLabel = Fmt.activityDate(
+                startedAt.atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli(),
+            ),
             distance = Fmt.distanceKm(distanceMeters),
             duration = Fmt.duration(seconds),
             pace = Fmt.paceFor(distanceMeters, seconds),

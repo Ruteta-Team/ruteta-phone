@@ -197,7 +197,7 @@ fun SearchScreen(
     ) {
         // Cabecera Buscar
         Text(
-            text = "Buscar",
+            text = "Comunitat",
             fontSize = 32.sp,
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.onBackground,
@@ -230,7 +230,7 @@ fun SearchScreen(
             if (selectedTab == SearchTabType.USUARIOS) {
                 if (filteredUsers.isEmpty()) {
                     item {
-                        EmptySearchPlaceholder(text = "No se encontraron usuarios")
+                        EmptySearchPlaceholder(text = "No s'han trobat els usuaris cercats.")
                     }
                 } else {
                     items(filteredUsers, key = { it.id }) { user ->
@@ -240,7 +240,7 @@ fun SearchScreen(
             } else {
                 if (filteredRoutes.isEmpty()) {
                     item {
-                        EmptySearchPlaceholder(text = "No se encontraron rutas")
+                        EmptySearchPlaceholder(text = "No s'han trobat rutes.")
                     }
                 } else {
                     items(filteredRoutes, key = { it.id }) { route ->
@@ -278,7 +278,7 @@ fun SearchBarInput(
         modifier = Modifier.fillMaxWidth(),
         placeholder = {
             Text(
-                text = "Buscar usuarios o rutas...",
+                text = "Cerca usuaris o rutes...",
                 color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.5f),
                 fontSize = 15.sp,
             )
@@ -336,8 +336,8 @@ fun SearchTabsSegment(
             horizontalArrangement = Arrangement.SpaceEvenly,
         ) {
             val tabs = listOf(
-                SearchTabType.USUARIOS to "Usuarios",
-                SearchTabType.RUTAS to "Rutas",
+                SearchTabType.RUTAS to "Rutes",
+                SearchTabType.USUARIOS to "Usuaris",
             )
 
             tabs.forEach { (tab, title) ->
@@ -426,7 +426,7 @@ fun UserSearchCard(
                     )
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
-                        text = "${user.username} • ${user.activitiesCount} actividades",
+                        text = "${user.username} • ${user.activitiesCount} activitats",
                         fontSize = 13.sp,
                         color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f),
                     )
@@ -453,7 +453,7 @@ fun UserSearchCard(
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
-                        text = if (isFollowing) "Siguiendo" else "Seguir",
+                        text = if (isFollowing) "Seguint" else "Segueix",
                         color = if (isFollowing) activeBg else Color.White,
                         fontWeight = FontWeight.Bold,
                         fontSize = 13.sp,

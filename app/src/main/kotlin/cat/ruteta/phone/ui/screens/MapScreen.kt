@@ -1,5 +1,8 @@
 package cat.ruteta.phone.ui.screens
 
+import androidx.compose.ui.res.stringResource
+import cat.ruteta.phone.R
+
 import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Context
@@ -323,7 +326,7 @@ fun MapScreen(
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
-                    text = "🗺️ Vista previa de Mapa (Leaflet OSM)",
+                    text = "🗺️ Vista previa del mapa",
                     color = if (isDark) Color.White else Color.DarkGray,
                     fontWeight = FontWeight.Medium,
                 )
@@ -452,18 +455,18 @@ fun MapScreen(
                     ) {
                         Column {
                             Text(
-                                text = "Mapa de Rutas",
+                                text = "mapa.",
                                 fontSize = 18.sp,
                                 fontWeight = FontWeight.Bold,
-                                fontFamily = FontFamily.Serif,
+                                fontFamily = FontFamily.SansSerif,
                                 color = MaterialTheme.colorScheme.onSurface,
                             )
                             Text(
                                 text = when (trackingStatus) {
-                                    TrackingStatus.Tracking -> "● Ubicación en tiempo real"
-                                    TrackingStatus.Paused -> "⏸ Seguimiento pausado"
+                                    TrackingStatus.Tracking -> "● Ubicació en temps real."
+                                    TrackingStatus.Paused -> "⏸ Seguiment en pausa."
                                     is TrackingStatus.Error -> "⚠️ ${(trackingStatus as TrackingStatus.Error).message}"
-                                    TrackingStatus.Idle -> "Conectando GPS..."
+                                    TrackingStatus.Idle -> "Cercant senyal GPS..."
                                 },
                                 fontSize = 12.sp,
                                 color = when (trackingStatus) {
@@ -565,15 +568,15 @@ fun MapScreen(
         if (showSaveDialog) {
             androidx.compose.material3.AlertDialog(
                 onDismissRequest = { showSaveDialog = false },
-                title = { Text("Guardar ruta offline") },
+                title = { Text("Guardar ruta al telèfon") },
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("Introduce un nombre para identificar esta ruta en tu dispositivo:")
+                        Text("Introdueix un nom per identificar la ruta:")
                         androidx.compose.material3.OutlinedTextField(
                             value = customRouteTitle,
                             onValueChange = { customRouteTitle = it },
                             singleLine = true,
-                            label = { Text("Nombre de la ruta") }
+                            label = { Text("Nom de la ruta") }
                         )
                     }
                 },
@@ -581,7 +584,7 @@ fun MapScreen(
                     androidx.compose.material3.TextButton(
                         onClick = {
                             showSaveDialog = false
-                            handleSaveRoute(customRouteTitle.ifBlank { "Ruta sin título" })
+                            handleSaveRoute(customRouteTitle.ifBlank { "Ruta sense títol" })
                         }
                     ) {
                         Text("Guardar")
@@ -589,7 +592,7 @@ fun MapScreen(
                 },
                 dismissButton = {
                     androidx.compose.material3.TextButton(onClick = { showSaveDialog = false }) {
-                        Text("Cancelar")
+                        Text("Enrere")
                     }
                 }
             )
@@ -650,7 +653,7 @@ private fun RouteOptionsChipRow(
         FilterChip(
             selected = roundTrip,
             onClick = onToggleRoundTrip,
-            label = { Text("Ida y vuelta", fontSize = 12.sp) },
+            label = { Text("Ruta circular", fontSize = 12.sp) },
             leadingIcon = {
                 Icon(
                     imageVector = Icons.Default.Repeat,
@@ -746,7 +749,7 @@ private fun RoutePlanningCard(
                         strokeWidth = 2.dp,
                     )
                     Text(
-                        text = "Calculando ruta peatonal...",
+                        text = "Generant ruta...",
                         fontSize = 13.sp,
                         color = MaterialTheme.colorScheme.onSurface,
                     )
@@ -758,21 +761,21 @@ private fun RoutePlanningCard(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     RouteMetricItem(
-                        label = "Distancia",
+                        label = stringResource(R.string.metric_distance),
                         value = formatDistance(metrics.distanceMeters),
                     )
                     RouteMetricItem(
-                        label = "Desnivel +",
+                        label = "Desnivell +",
                         value = "${metrics.ascentMeters.toInt()} m",
                     )
                     RouteMetricItem(
-                        label = "Estimación",
+                        label = "Temps estimat",
                         value = formatDuration(metrics.estimatedDurationSeconds),
                     )
                 }
             } else if (waypointCount == 1 && errorMessage == null) {
                 Text(
-                    text = "Toca otro punto en el mapa para trazar la ruta.",
+                    text = "Afegeix punts a la ruta polsant damunt el mapa.",
                     fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f),
                 )
@@ -784,7 +787,7 @@ private fun RoutePlanningCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 Text(
-                    text = "$waypointCount ${if (waypointCount == 1) "punto" else "puntos"}",
+                    text = "$waypointCount ${if (waypointCount == 1) "punt" else "punts"}",
                     fontSize = 12.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.primary,
@@ -821,7 +824,7 @@ private fun RoutePlanningCard(
                             modifier = Modifier.size(14.dp),
                         )
                         Spacer(modifier = Modifier.width(3.dp))
-                        Text("Deshacer", fontSize = 11.sp, maxLines = 1, softWrap = false)
+                        Text("Desfer", fontSize = 11.sp, maxLines = 1, softWrap = false)
                     }
 
                     OutlinedButton(
@@ -835,7 +838,7 @@ private fun RoutePlanningCard(
                             modifier = Modifier.size(14.dp),
                         )
                         Spacer(modifier = Modifier.width(3.dp))
-                        Text("Limpiar", fontSize = 11.sp, maxLines = 1, softWrap = false)
+                        Text("Tornar a començar", fontSize = 11.sp, maxLines = 1, softWrap = false)
                     }
 
                     IconButton(

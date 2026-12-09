@@ -1,5 +1,8 @@
 package cat.ruteta.phone.ui.screens
 
+import androidx.compose.ui.res.stringResource
+import cat.ruteta.phone.R
+
 import android.content.res.Configuration
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
@@ -186,15 +189,15 @@ fun RouteDetailScreen(
             Spacer(Modifier.height(18.dp))
 
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                MetricItem(title = "Distancia", value = route.distance)
-                MetricItem(title = "Desnivel", value = route.elevation)
-                MetricItem(title = "Tiempo est.", value = route.duration)
+                MetricItem(title = stringResource(R.string.metric_distance), value = route.distance)
+                MetricItem(title = stringResource(R.string.metric_elevation), value = route.elevation)
+                MetricItem(title = stringResource(R.string.metric_estimated_time), value = route.duration)
             }
 
             Spacer(Modifier.height(24.dp))
 
             Text(
-                text = "Perfil de elevación",
+                text = "Perfil d'elevació",
                 fontWeight = FontWeight.Bold,
                 fontSize = 18.sp,
                 color = MaterialTheme.colorScheme.onBackground,
@@ -209,7 +212,7 @@ fun RouteDetailScreen(
                 Spacer(Modifier.height(6.dp))
                 Text(
                     text = "Mín. ${route.elevationProfile.min().roundToInt()} m · " +
-                        "Máx. ${route.elevationProfile.max().roundToInt()} m",
+                        "Màx. ${route.elevationProfile.max().roundToInt()} m",
                     fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f),
                 )
@@ -218,7 +221,7 @@ fun RouteDetailScreen(
             Spacer(Modifier.height(24.dp))
 
             Text(
-                text = "Descripción",
+                text = "Descripció",
                 fontWeight = FontWeight.Bold,
                 fontSize = 18.sp,
                 color = MaterialTheme.colorScheme.onBackground,
@@ -249,7 +252,7 @@ fun RouteDetailScreen(
                         Icon(Icons.Default.Place, contentDescription = null, tint = Color.White)
                         Spacer(Modifier.width(8.dp))
                         Text(
-                            "MARCAR EN EL MAPA PARA REALIZAR",
+                            "Iniciar ruta",
                             fontWeight = FontWeight.Bold,
                             fontSize = 14.sp,
                             color = Color.White,
@@ -269,21 +272,20 @@ fun RouteDetailScreen(
                         ) {
                             Icon(Icons.Default.Check, contentDescription = null, tint = Color.White)
                             Spacer(Modifier.width(8.dp))
-                            Text("RUTA MARCADA", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = Color.White)
+                            Text("Ruta fixada!", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = Color.White)
                         }
                         OutlinedButton(
                             onClick = { RouteSelectionManager.clear(context) },
                             modifier = Modifier.weight(1f).height(56.dp),
                             shape = MaterialTheme.shapes.medium,
                         ) {
-                            Text("QUITAR", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground)
+                            Text("Treure del mapa", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground)
                         }
                     }
                 }
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    text = if (isMarked) "La verás en Mapas y como guía al grabar."
-                    else "Se dibujará en la pestaña Mapas y al grabar la actividad.",
+                    text = if (isMarked) "Ruta fixada a la pestanya Gravar." else "",
                     fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f),
                 )
