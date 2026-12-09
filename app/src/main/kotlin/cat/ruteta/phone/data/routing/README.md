@@ -1,73 +1,62 @@
-# Módulo de Enrutamiento (`cat.ruteta.phone.data.routing`)
+# Rutes
 
-Este paquete contiene la capa de datos y el cliente de red para el cálculo, previsualización e integración de rutas peatonales sobre el mapa interactivo en la aplicación Android Ruteta.
+Aquest paquet conté el client HTTP per calcular i guardar rutes i el repositori que les desa a Room per consultar-les sense connexió.
 
----
+El contracte vigent és `../ruteta-back/metodos_api.md`, relatiu a l'arrel del projecte Android. Els apartats «Previsualización de rutas» i «Rutas guardadas» descriuen els camps, les validacions i els errors.
 
-## 1. Responsabilidad y Arquitectura
+## Fitxers
 
-El módulo se encarga de:
-* Construir las peticiones DTO (`RoutePreviewRequest`) a partir de la lista de waypoints y el perfil seleccionado por el usuario.
-* Comunicarse mediante **Retrofit 2** y **OkHttp 3** con la API en Azure (`POST api/v1/routes/preview`).
-* Parsear respuestas en formato GeoJSON (`LineString`) y métricas (`distanceMeters`, `ascentMeters`, `estimatedDurationSeconds`).
-* Manejar de forma resiliente las excepciones de red y transformar las respuestas de error JSON de la API en mensajes entendibles para el usuario.
+| Fitxer | Responsabilitat |
+| --- | --- |
+| `RouteApiService.kt` | Endpoints Retrofit i configuració del client autenticat. |
+| `RoutePreviewModels.kt` | Perfils, punts de pas, geometria GeoJSON i mètriques de previsualització. |
+| `RouteRepository.kt` | Càlcul del traçat i tractament dels errors de previsualització. |
+| `RemoteSavedRoutes.kt` | Models de pujada i resposta, conversió a Room i comprovació de respostes HTTP. |
+| `SavedRouteRepository.kt` | Pujada, descàrrega, consulta local i persistència de la ruta seleccionada. |
 
----
+## Endpoints
 
-## 2. Contrato de la API Backend
+| Mètode | Endpoint | Ús |
+| --- | --- | --- |
+| POST | `/api/v1/routes/preview` | Calcula el traçat i les mètriques sense guardar la ruta. |
+| POST | `/api/v1/routes` | Guarda una ruta al compte autenticat. |
+| GET | `/api/v1/routes` | Retorna fins a 500 resums de les rutes de l'usuari. |
+| GET | `/api/v1/routes/{id}` | Retorna el detall complet, incloent-hi el traçat. |
 
-El contrato REST oficial utilizado por este módulo está definido y documentado en:
-* 📄 [`ruteta-docs/API-BACKEND.md`](../../../../../../../../../ruteta-docs/API-BACKEND.md) (Apartado 5: *Previsualización de rutas*).
-* 📄 `ruteta-back/src/Ruteta.Api/Modulos/Rutas/README.md`
+El client utilitza el token de `SesionStore` i l'interceptor i autenticador `AutenticacionRuteta`. La renovació dels tokens està sincronitzada entre les peticions. El temps màxim d'espera de lectura és de 90 segons per permetre que es desperti la base de dades.
 
-### Endpoint de Previsualización:
-* **Método**: `POST api/v1/routes/preview`
-* **Host por defecto**: `https://app-rutetapp-api-prd.azurewebsites.net/`
-* **Autenticación**: Requiere cabecera `Authorization: Bearer <token_acceso>`.
+## Pujada des del mapa
 
----
+Quan es guarda una ruta planificada, `MapScreen` construeix una entitat amb els punts de pas, el GeoJSON i les mètriques originals de la previsualització. Envia també el perfil i el valor de `roundTrip`.
 
-## 3. Estructura de Ficheros
+`SavedRouteRepository.uploadRoute()` envia la petició i desa el detall retornat pel servidor a Room. El mapa confirma el guardat després de completar aquests passos. Actualment aquesta acció necessita connexió i una pujada correcta.
 
-| Fichero | Descripción |
-|---|---|
-| `RouteApiService.kt` | Interfaz Retrofit (`@POST("api/v1/routes/preview")`) y objeto `RouteNetworkClient` con la configuración de OkHttp, Gson y timeout. |
-| `RoutePreviewModels.kt` | Data classes DTO (`RoutePreviewRequest`, `WaypointDto`, `RoutingProfile`, `RoutePreviewResponse`, `GeoJsonGeometry`, `RouteMetrics`). |
-| `RouteRepository.kt` | Interfaz `RouteRepository` y clase `RemoteRouteRepository` que ejecuta las llamadas en `Dispatchers.IO`, parsea respuestas y extrae los códigos de error JSON. |
-| `README.md` | Documentación técnica del paquete de enrutamiento. |
+La petició inclou un `clientId` UUID estable mentre es manté el traçat en edició. Els reintents del mateix guardat reutilitzen aquest identificador. El servidor retorna 201 si crea la ruta i 200 si ja existeix per al mateix usuari. Els identificadors locals antics es converteixen de manera determinista a UUID.
 
----
+Les dificultats locals es converteixen a `FACIL`, `MODERADA` o `DIFICIL`. Les coordenades del GeoJSON s'envien en ordre longitud, latitud i, quan hi és, altitud.
 
-## 4. Gestión de Errores por Código (`codigo`)
+## Descàrrega i perfil
 
-`RemoteRouteRepository` analiza las respuestas no exitosas parseando el cuerpo de error JSON devuelto por la API:
+`downloadRoutes()` consulta la llista del compte autenticat i descarrega cada detall de manera seqüencial. `downloadRoute(id)` permet descarregar una ruta concreta. Els detalls es desen a Room amb l'identificador local `remote_<id>`.
 
-```json
-{
-  "codigo": "RUTA_NO_ENCONTRADA",
-  "title": "No hay un camino a pie entre los puntos..."
-}
-```
+La còpia local inclou el traçat, els punts de pas, les mètriques i el perfil d'elevació extret de les altituds disponibles. Els camps de temps estimat absents es desen com a zero. La conversió a `RouteDetail` mostra «No disponible» quan falta una durada positiva.
 
-Mapeo de respuestas a mensajes en la UI:
-* **HTTP 401**: `"Tu sesión ha caducado. Vuelve a iniciar sesión."`
-* **`codigo == "RUTA_NO_ENCONTRADA"`**: `"No hay un camino a pie entre los puntos. Mueve los que estén lejos de un camino."`
-* **`codigo == "RUTA_DEMASIADO_LARGA"`**: `"La ruta es demasiado larga. Acórtala."`
-* **HTTP 429**: `"Demasiadas rutas seguidas. Espera unos segundos."`
-* **HTTP 500..599**: `"El servicio de rutas no está disponible. Inténtalo más tarde."`
-* **Fallback**: `"Error al calcular la ruta (HTTP <code/>)."`
+El perfil inicia la descàrrega i observa Room. Mostra càrrega, error amb reintent i llista buida. S'ha eliminat `sampleUserRoutes` del perfil.
 
----
+## Comportament actual i feina pendent
 
-## 5. Autenticación y Renovación de Token (Fase 2 - Pendiente de `dev`)
+- El perfil mostra totes les rutes de la memòria local. Les rutes de mostra seleccionades anteriorment poden continuar desades a Room.
+- La cerca encara incorpora `sampleRoutes`. Seleccionar una d'aquestes rutes pot desar-la localment mitjançant `RouteSelectionManager`.
+- La descàrrega afegeix o actualitza les rutes rebudes. Encara no elimina còpies locals de rutes esborrades al servidor.
+- La memòria local de rutes encara no està separada per compte.
+- L'eliminació actual només esborra la còpia local. L'endpoint DELETE del servidor encara no està connectat.
+- La llista està limitada a 500 rutes i no té paginació implementada.
+- La pujada de rutes encara no disposa d'una cua persistent de reintents.
+- Les respostes HTTP de guardat i descàrrega no correctes generen una `HttpException`. El perfil mostra un missatge genèric amb reintent.
+- La previsualització conserva el tractament específic dels errors de ruta i de xarxa de `RemoteRouteRepository`.
 
-Cuando la PR #26 (`feature/inicio-sesion-api`) se fusione en `dev`, este módulo incorporará la clase `AutenticacionRuteta` que implementa `Interceptor` y `Authenticator` de OkHttp:
-* **Interceptor**: Inyecta automáticamente el token de acceso `Bearer <token>` almacenado en `SesionStore`.
-* **Authenticator**: Si la API responde `401`, renueva la sesión mediante `RutetaApi.renovar()` utilizando un cerrojo de concurrencia (`synchronized(BLOQUEO)`) para garantizar que nunca existan dos renovaciones simultáneas con el mismo token de renovación.
+## Verificació
 
----
+La compilació `:app:assembleDebug` ha passat després d'integrar la pujada i la descàrrega. Cal verificar al dispositiu el cicle complet de guardar una ruta al backend, recuperar-la al perfil i obrir-ne el traçat.
 
-## 6. Pruebas y Verificación
-
-1. **Pruebas unitarias**: `RouteViewModelTest` y `RemoteRouteRepositoryTest` en `app/src/test/kotlin/cat/ruteta/phone/`.
-2. **Prueba de vista previa Compose**: `MapScreenPreview` utiliza un `PreviewRouteRepository` simulado para evitar instanciar OkHttpClient/Network durante la inspección en Layoutlib.
+Les proves existents inclouen `RouteViewModelTest`, `RemoteRouteRepositoryTest` i `SavedRouteRepositoryTest`. Les previsualitzacions Compose del mapa utilitzen un repositori simulat per evitar peticions HTTP a Layoutlib.

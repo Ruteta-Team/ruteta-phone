@@ -22,6 +22,29 @@ class SavedRouteRepository(
     private val dao: SavedRouteDao,
     private val sesionStore: SesionStore,
 ) {
+    /** Uploads a local route with a stable clientId, then caches the server detail. */
+    suspend fun uploadRoute(route: SavedRouteEntity, roundTrip: Boolean = false): SavedRouteEntity {
+        val remote = RouteNetworkClient.create(sesionStore)
+            .uploadRoute(route.uploadRequest(roundTrip)).requireRouteBody().toSavedEntity()
+        saveRoute(remote)
+        return remote
+    }
+
+    /** Fetches the authenticated user's list and downloads each complete route for offline use. */
+    suspend fun downloadRoutes() {
+        val api = RouteNetworkClient.create(sesionStore)
+        val routes = api.getRoutes().requireRouteBody()
+        for (route in routes) {
+            downloadRoute(route.id)
+        }
+    }
+
+    suspend fun downloadRoute(id: Long): SavedRouteEntity {
+        val route = RouteNetworkClient.create(sesionStore).getRoute(id).requireRouteBody().toSavedEntity()
+        saveRoute(route)
+        return route
+    }
+
     suspend fun saveRoute(route: SavedRouteEntity) = withContext(Dispatchers.IO) {
         dao.insertRoute(route)
     }
