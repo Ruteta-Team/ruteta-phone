@@ -222,7 +222,7 @@ fun MainScaffold(authViewModel: AuthViewModel = viewModel()) {
                     FeedScreen()
                 }
                 composable(BottomBarScreen.Mapas.route) {
-                    MapScreen()
+                    MapScreen(showMarkedRoute = false)
                 }
                 composable(BottomBarScreen.Grabar.route) {
                     var pendingType by rememberSaveable { mutableStateOf<String?>(null) }
@@ -264,7 +264,15 @@ fun MainScaffold(authViewModel: AuthViewModel = viewModel()) {
                     )
                 }
                 composable(BottomBarScreen.Buscar.route) {
-                    SearchScreen()
+                    SearchScreen(
+                        onNavigateToRecord = {
+                            navController.navigate(BottomBarScreen.Grabar.route) {
+                                popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                                launchSingleTop = true
+                                restoreState = true
+                            }
+                        }
+                    )
                 }
                 composable(BottomBarScreen.Perfil.route) {
                     currentUser?.let { user ->
@@ -274,6 +282,13 @@ fun MainScaffold(authViewModel: AuthViewModel = viewModel()) {
                                 authViewModel.logout()
                                 navController.navigate("welcome") {
                                     popUpTo(navController.graph.findStartDestination().id) { inclusive = true }
+                                }
+                            },
+                            onNavigateToRecord = {
+                                navController.navigate(BottomBarScreen.Grabar.route) {
+                                    popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                                    launchSingleTop = true
+                                    restoreState = true
                                 }
                             },
                         )
