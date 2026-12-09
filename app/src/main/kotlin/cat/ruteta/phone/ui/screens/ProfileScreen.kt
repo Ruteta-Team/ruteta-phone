@@ -1,7 +1,15 @@
 package cat.ruteta.phone.ui.screens
 
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cat.ruteta.phone.R
+import cat.ruteta.phone.data.routing.SavedRouteRepository
+import cat.ruteta.phone.routes.LatLng
+import cat.ruteta.phone.routes.RouteDetail
+import cat.ruteta.phone.routes.toDetail
+import cat.ruteta.phone.ui.components.RouteMapSnippet
+import cat.ruteta.phone.ui.components.RouteSketch
 
 import android.content.res.Configuration
 import androidx.compose.foundation.BorderStroke
@@ -83,6 +91,7 @@ data class UserRouteItem(
     val elevation: String,
     val duration: String,
     val difficulty: String,
+    val points: List<LatLng> = emptyList(),
 )
 
 val sampleUserActivities: List<FeedPostItem>
@@ -142,7 +151,12 @@ fun ProfileScreen(
     userProfile: UserProfile,
     isDark: Boolean = isSystemInDarkTheme(),
     onLogout: () -> Unit = {},
+    onNavigateToRecord: () -> Unit = {},
 ) {
+    val context = LocalContext.current
+    val savedRepo = remember(context) { SavedRouteRepository.create(context) }
+    val savedRouteDetails by savedRepo.observeAllRouteDetails().collectAsStateWithLifecycle(initialValue = emptyList())
+
     val cardBg = if (isDark) DarkCardBackground else LightCardBackground
     val cardBorder = if (isDark) DarkCardBorder else LightCardBorder
 
@@ -151,6 +165,28 @@ fun ProfileScreen(
     var showLogoutDialog by remember { mutableStateOf(false) }
     var openedActivity by remember { mutableStateOf<FeedPostItem?>(null) }
     var openedRoute by remember { mutableStateOf<UserRouteItem?>(null) }
+
+    val savedRouteItems = remember(savedRouteDetails) {
+        savedRouteDetails.map { detail ->
+            UserRouteItem(
+                id = detail.id,
+                title = "${detail.title} (Guardada)",
+                distance = detail.distance,
+                elevation = detail.elevation,
+                duration = detail.duration,
+                difficulty = detail.difficulty,
+                points = detail.points
+            )
+        }
+    }
+
+    val allUserRoutes = remember(savedRouteItems) {
+        savedRouteItems + sampleUserRoutes
+    }
+
+    val profileDetailMap = remember(savedRouteDetails) {
+        savedRouteDetails.associateBy { it.id }
+    }
 
     val name = userProfile.name
     val username = userProfile.handle
@@ -327,7 +363,7 @@ fun ProfileScreen(
             }
         } else {
             // Pestaña de Rutas creadas por el usuario
-            items(sampleUserRoutes, key = { it.id }) { route ->
+            items(allUserRoutes, key = { it.id }) { route ->
                 UserRouteCard(route = route, isDark = isDark, onClick = { openedRoute = route })
             }
         }
@@ -335,9 +371,14 @@ fun ProfileScreen(
 
     // Pantalla de ruta por encima del perfil
     openedRoute?.let { route ->
+        val detail = profileDetailMap[route.id] ?: route.toDetail()
         RouteDetailScreen(
-            route = route.toDetail(),
+            route = detail,
             onBack = { openedRoute = null },
+            onNavigateToRecord = {
+                openedRoute = null
+                onNavigateToRecord()
+            },
             isDark = isDark,
         )
     }
@@ -493,7 +534,15 @@ fun UserRouteCard(
 
             Spacer(modifier = Modifier.height(14.dp))
 
-            FeedMapSnippet(routeColor = routeColor)
+            if (route.points.isNotEmpty()) {
+                RouteMapSnippet(
+                    points = route.points,
+                    routeColor = routeColor,
+                    modifier = Modifier.fillMaxWidth().height(150.dp),
+                )
+            } else {
+                FeedMapSnippet(routeColor = routeColor)
+            }
 
             Spacer(modifier = Modifier.height(14.dp))
 

@@ -143,6 +143,7 @@ val sampleRoutes = listOf(
 fun SearchScreen(
     modifier: Modifier = Modifier,
     isDark: Boolean = isSystemInDarkTheme(),
+    onNavigateToRecord: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val savedRepo = remember(context) { SavedRouteRepository.create(context) }
@@ -168,7 +169,8 @@ fun SearchScreen(
                 distance = detail.distance,
                 elevation = detail.elevation,
                 duration = detail.duration,
-                difficulty = detail.difficulty
+                difficulty = detail.difficulty,
+                points = detail.points
             )
         }
     }
@@ -257,6 +259,10 @@ fun SearchScreen(
         RouteDetailScreen(
             route = detail,
             onBack = { openedRoute = null },
+            onNavigateToRecord = {
+                openedRoute = null
+                onNavigateToRecord()
+            },
             isDark = isDark,
         )
     }

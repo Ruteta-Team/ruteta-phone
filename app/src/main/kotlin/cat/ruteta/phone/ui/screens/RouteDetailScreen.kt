@@ -61,6 +61,7 @@ import cat.ruteta.phone.routes.RouteDetail
 import cat.ruteta.phone.routes.RouteSelectionManager
 import kotlinx.coroutines.launch
 import cat.ruteta.phone.routes.toDetail
+import cat.ruteta.phone.ui.components.RouteMapSnippet
 import cat.ruteta.phone.ui.components.RouteSketch
 import cat.ruteta.phone.ui.theme.DarkCardBackground
 import cat.ruteta.phone.ui.theme.DarkPurplePrimary
@@ -83,6 +84,7 @@ fun RouteDetailScreen(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
     isDark: Boolean = isSystemInDarkTheme(),
+    onNavigateToRecord: (() -> Unit)? = null,
 ) {
     BackHandler(onBack = onBack)
 
@@ -100,7 +102,7 @@ fun RouteDetailScreen(
     ) {
         // Vista previa del trazado con botón de volver y botón de eliminar
         Box(modifier = Modifier.fillMaxWidth().height(240.dp)) {
-            RouteSketch(
+            RouteMapSnippet(
                 points = route.points,
                 routeColor = routeColor,
                 modifier = Modifier.fillMaxSize(),
@@ -244,7 +246,10 @@ fun RouteDetailScreen(
             Column(Modifier.padding(horizontal = 20.dp, vertical = 14.dp)) {
                 if (!isMarked) {
                     Button(
-                        onClick = { RouteSelectionManager.select(route, context) },
+                        onClick = {
+                            RouteSelectionManager.select(route, context)
+                            onNavigateToRecord?.invoke()
+                        },
                         modifier = Modifier.fillMaxWidth().height(56.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
                         shape = MaterialTheme.shapes.medium,

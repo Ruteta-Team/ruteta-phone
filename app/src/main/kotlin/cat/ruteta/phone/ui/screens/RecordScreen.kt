@@ -25,6 +25,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -33,6 +34,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -126,6 +128,7 @@ private fun RecordPickerScreen(
             modifier = Modifier.fillMaxSize(),
             showTopBar = false,
             enableWaypointSelection = false,
+            showMarkedRoute = true,
         )
 
         // 2. BARRAS FLOTANTES DE CABECERA (X, estado GPS, Layers)
@@ -227,15 +230,46 @@ private fun RecordPickerScreen(
 
                 Spacer(modifier = Modifier.height(16.dp))
 
-                // Aviso si hay una ruta marcada para realizar
+                // Aviso si hay una ruta marcada para realizar con botón para quitar/desmarcar
                 markedRoute?.let { route ->
-                    Text(
-                        text = "Ruta marcada: ${route.title}",
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = if (isDark) DarkPurplePrimary else PurplePrimary,
-                    )
-                    Spacer(modifier = Modifier.height(12.dp))
+                    val context = LocalContext.current
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(16.dp),
+                        color = if (isDark) Color(0xFF23272A) else Color(0xFFF1F5F9),
+                        border = BorderStroke(1.dp, if (isDark) Color(0xFF383D43) else Color(0xFFCBD5E1)),
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "Ruta guiada activa:",
+                                    fontSize = 11.sp,
+                                    color = if (isDark) Color.White.copy(alpha = 0.6f) else Color.Gray,
+                                )
+                                Text(
+                                    text = route.title,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (isDark) DarkPurplePrimary else PurplePrimary,
+                                    maxLines = 1,
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(8.dp))
+                            OutlinedButton(
+                                onClick = { RouteSelectionManager.clear(context) },
+                                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 2.dp),
+                            ) {
+                                Text("Treure mapa", color = Color(0xFFFF5252), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(14.dp))
                 }
 
 

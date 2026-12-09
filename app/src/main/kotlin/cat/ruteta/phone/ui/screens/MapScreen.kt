@@ -113,6 +113,7 @@ fun MapScreen(
     modifier: Modifier = Modifier,
     showTopBar: Boolean = true,
     enableWaypointSelection: Boolean = true,
+    showMarkedRoute: Boolean = false,
     // Usar un RouteViewModel con un repositorio simulado cuando estamos en vista previa de Compose (LocalInspectionMode)
     // para evitar la inicialización de RouteNetworkClient/OkHttpClient en el entorno Layoutlib del Preview.
     routeViewModel: RouteViewModel = if (LocalInspectionMode.current) {
@@ -259,9 +260,9 @@ fun MapScreen(
         }
     }
 
-    // Dibujar (o quitar) la ruta marcada para realizar
-    LaunchedEffect(markedRoute, isMapLoaded) {
-        if (!isMapLoaded) return@LaunchedEffect
+    // Dibujar (o quitar) la ruta marcada para realizar solo si showMarkedRoute es true
+    LaunchedEffect(markedRoute, isMapLoaded, showMarkedRoute) {
+        if (!isMapLoaded || !showMarkedRoute) return@LaunchedEffect
         val route = markedRoute
         if (route == null) {
             webViewRef?.evaluateJavascript("if (window.clearMarkedRoute) { window.clearMarkedRoute(); }", null)
