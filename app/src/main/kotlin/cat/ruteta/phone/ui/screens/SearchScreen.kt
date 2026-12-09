@@ -197,7 +197,7 @@ fun SearchScreen(
     ) {
         // Cabecera Buscar
         Text(
-            text = "Comunitat",
+            text = "comunitat.",
             fontSize = 32.sp,
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.onBackground,
