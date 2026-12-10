@@ -25,8 +25,9 @@ internal data class ActivityUploadPoint(
     val accuracy: Double?,
 )
 
-/** Temporary wire names. Change this mapping when the backend switches to English enums. */
-internal fun ActivityType.toUploadApiValue(): String = when (this) {
-    ActivityType.RUNNING -> "CARRERA"
-    ActivityType.WALKING -> "EXCURSION"
-}
+/**
+ * Valor de `activityType` que espera la API: el mismo nombre del enum (`RUNNING`, `WALKING`).
+ * Desde el script 0005 del backend, la API rechaza con 400 los nombres antiguos
+ * (`CARRERA`, `EXCURSION`, `CAMINAR`).
+ */
+internal fun ActivityType.toUploadApiValue(): String = name
