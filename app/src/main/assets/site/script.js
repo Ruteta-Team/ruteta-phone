@@ -71,7 +71,7 @@ function updateHeading(latLng, bearing) {
     const pin = el && el.querySelector('.user-heading');
     const dot = el && el.querySelector('.user-dot');
     if (!pin || !dot) return;
-    // Sin dirección: punto redondo. Con dirección: gota (como la del logo) con la punta hacia donde va.
+    // Sin dirección: punto redondo. Con dirección: flecha con la punta hacia donde va.
     if (lastHeading == null) {
         pin.style.display = 'none';
         dot.style.display = 'block';
@@ -90,21 +90,20 @@ window.updateUserLocation = function(latitude, longitude, accuracy = 10, shouldF
     const latLng = [latitude, longitude];
 
     if (!userMarker) {
-        // Gota como la chincheta del logo que apunta hacia donde va el usuario. Color en style.css: lila con el mapa claro, dorado con el oscuro.
-        // La posición GPS es el centro de la parte redonda (22, 26), no el centro del icono.
+        // Flecha afilada con cola en V que apunta hacia donde va el usuario.
+        // Color en style.css: lila con el mapa claro, dorado con el oscuro.
+        // La posición GPS es (22, 24) dentro del icono de 44x44: ahí gira la flecha.
         const customIcon = L.divIcon({
             className: 'user-marker-container',
             html: '<div class="user-location">' +
                 '<svg class="user-heading" viewBox="0 0 44 44" width="44" height="44">' +
-                '<path d="M22 3 C25.5 10.5 33 15 33 26 A11 11 0 1 1 11 26 C11 15 18.5 10.5 22 3 Z" ' +
-                'class="user-shape" stroke="#FFFFFF" stroke-width="2.5" stroke-linejoin="round"/>' +
-                '<circle cx="22" cy="26" r="4.5" fill="#FFFFFF"/>' +
-                '<circle class="user-core" cx="22" cy="26" r="2"/>' +
+                '<path class="user-shape" d="M22 3 L34 37 L22 29 L10 37 Z" ' +
+                'stroke="#FFFFFF" stroke-width="2.5" stroke-linejoin="miter" stroke-miterlimit="10"/>' +
                 '</svg>' +
                 '<div class="user-dot"></div>' +
                 '</div>',
             iconSize: [44, 44],
-            iconAnchor: [22, 26]
+            iconAnchor: [22, 24]
         });
         userMarker = L.marker(latLng, { icon: customIcon }).addTo(map)
             .bindPopup('<strong>Tu ubicación (GPS)</strong>');
