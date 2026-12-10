@@ -132,6 +132,53 @@ window.clearMarkedRoute = function() {
         map.removeLayer(markedRoutePolyline);
         markedRoutePolyline = null;
     }
+    window.clearRouteFollow();
+};
+
+// --- Seguimiento de ruta (RouteFollower) ---
+// Camino a pie hasta la ruta, discontinuo, cuando el usuario todavía no está en ella.
+let approachPolyline = null;
+
+// remaining: lo que falta de la ruta [[lat, lng], ...]; lo recorrido deja de dibujarse.
+// approach: camino hasta la ruta [[lat, lng], ...], o vacío si ya va por ella.
+// No mueve la vista: la sigue el usuario.
+window.updateRouteFollow = function(remaining, approach, color = '#7C3AED') {
+    if (!Array.isArray(remaining) || remaining.length < 2) {
+        if (markedRoutePolyline) {
+            map.removeLayer(markedRoutePolyline);
+            markedRoutePolyline = null;
+        }
+    } else if (markedRoutePolyline) {
+        markedRoutePolyline.setLatLngs(remaining);
+    } else {
+        markedRoutePolyline = L.polyline(remaining, {
+            color: color,
+            weight: 5,
+            opacity: 0.85,
+            lineJoin: 'round'
+        }).addTo(map);
+    }
+
+    if (!Array.isArray(approach) || approach.length < 2) {
+        window.clearRouteFollow();
+    } else if (approachPolyline) {
+        approachPolyline.setLatLngs(approach);
+    } else {
+        approachPolyline = L.polyline(approach, {
+            color: color,
+            weight: 4,
+            opacity: 0.9,
+            dashArray: '8 10',
+            lineJoin: 'round'
+        }).addTo(map);
+    }
+};
+
+window.clearRouteFollow = function() {
+    if (approachPolyline) {
+        map.removeLayer(approachPolyline);
+        approachPolyline = null;
+    }
 };
 
 // Muestra marcadores para los waypoints

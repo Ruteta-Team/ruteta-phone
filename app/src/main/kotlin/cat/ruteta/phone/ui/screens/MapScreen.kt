@@ -99,6 +99,7 @@ import cat.ruteta.phone.gps.GpsTrackingManager
 import cat.ruteta.phone.gps.LocationTrackingService
 import cat.ruteta.phone.gps.TrackingStatus
 import cat.ruteta.phone.routes.RouteSelectionManager
+import cat.ruteta.phone.routes.follow.RouteFollower
 import cat.ruteta.phone.routes.toEntity
 import cat.ruteta.phone.ui.theme.RutetaTheme
 import cat.ruteta.phone.ui.viewmodel.RouteViewModel
@@ -114,6 +115,8 @@ fun MapScreen(
     showTopBar: Boolean = true,
     enableWaypointSelection: Boolean = true,
     showMarkedRoute: Boolean = false,
+    // Seguir la ruta marcada mientras se graba: la línea se acorta al avanzar (RouteFollower).
+    followMarkedRoute: Boolean = false,
     // Usar un RouteViewModel con un repositorio simulado cuando estamos en vista previa de Compose (LocalInspectionMode)
     // para evitar la inicialización de RouteNetworkClient/OkHttpClient en el entorno Layoutlib del Preview.
     routeViewModel: RouteViewModel = if (LocalInspectionMode.current) {
@@ -138,6 +141,9 @@ fun MapScreen(
     val isLoading by routeViewModel.isLoading.collectAsStateWithLifecycle()
     val errorMessage by routeViewModel.errorMessage.collectAsStateWithLifecycle()
     val markedRoute by RouteSelectionManager.selected.collectAsStateWithLifecycle()
+    val followState by RouteFollower.state.collectAsStateWithLifecycle()
+    val isFollowing = followMarkedRoute && followState != null
+    val inPreview = LocalInspectionMode.current
 
     val coroutineScope = rememberCoroutineScope()
     var isSavedLocally by remember { mutableStateOf(false) }
@@ -265,8 +271,9 @@ fun MapScreen(
     }
 
     // Dibujar (o quitar) la ruta marcada para realizar solo si showMarkedRoute es true
-    LaunchedEffect(markedRoute, isMapLoaded, showMarkedRoute) {
-        if (!isMapLoaded || !showMarkedRoute) return@LaunchedEffect
+    LaunchedEffect(markedRoute, isMapLoaded, showMarkedRoute, isFollowing) {
+        // Durante el seguimiento la dibuja el efecto de abajo (solo lo que falta).
+        if (!isMapLoaded || !showMarkedRoute || isFollowing) return@LaunchedEffect
         val route = markedRoute
         if (route == null) {
             webViewRef?.evaluateJavascript("if (window.clearMarkedRoute) { window.clearMarkedRoute(); }", null)
@@ -276,6 +283,26 @@ fun MapScreen(
             }
             webViewRef?.evaluateJavascript(
                 "if (window.showRoute) { window.showRoute($coords, '#7C3AED'); }",
+                null,
+            )
+        }
+    }
+
+    // Seguimiento de la ruta marcada: arrancarlo y dibujar lo que falta y el camino hasta ella
+    LaunchedEffect(followMarkedRoute) {
+        if (followMarkedRoute && !inPreview) RouteFollower.attach(context)
+    }
+
+    LaunchedEffect(followState, isMapLoaded, followMarkedRoute) {
+        if (!isMapLoaded || !followMarkedRoute) return@LaunchedEffect
+        val state = followState
+        if (state == null) {
+            webViewRef?.evaluateJavascript("if (window.clearRouteFollow) { window.clearRouteFollow(); }", null)
+        } else {
+            val remaining = state.remaining.toJsLatLngs()
+            val approach = state.approach.toJsLatLngs()
+            webViewRef?.evaluateJavascript(
+                "if (window.updateRouteFollow) { window.updateRouteFollow($remaining, $approach, '#7C3AED'); }",
                 null,
             )
         }
@@ -893,6 +920,10 @@ private fun formatDuration(seconds: Long): String {
     val minutes = totalMinutes % 60L
     return if (hours > 0) "${hours}h ${minutes}m" else "$minutes min"
 }
+
+/** Lista de puntos como array JS de [lat, lng] para Leaflet. */
+private fun List<cat.ruteta.phone.routes.LatLng>.toJsLatLngs(): String =
+    joinToString(prefix = "[", postfix = "]", separator = ",") { "[${it.lat},${it.lng}]" }
 
 private fun requestLocationPermissions(
     launcher: androidx.activity.result.ActivityResultLauncher<Array<String>>,
