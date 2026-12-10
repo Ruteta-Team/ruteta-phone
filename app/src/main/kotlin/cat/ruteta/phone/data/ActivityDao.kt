@@ -55,6 +55,14 @@ abstract class ActivityDao {
     @Query("UPDATE activities SET syncStatus = 'PENDING' WHERE syncStatus = 'SYNCING'")
     abstract suspend fun resetStuckSyncing()
 
+    /**
+     * Devuelve a la cola las actividades que la API rechazó con un 400. Se usa una sola vez,
+     * para las que fallaron al enviar los tipos de actividad con los nombres antiguos.
+     * Devuelve cuántas se han cambiado.
+     */
+    @Query("UPDATE activities SET syncStatus = 'PENDING', lastError = NULL, updatedAt = :now WHERE syncStatus = 'FAILED' AND lastError = 'HTTP 400'")
+    abstract suspend fun requeueRejectedWith400(now: Long): Int
+
     @Query("DELETE FROM activities WHERE id = :id")
     abstract suspend fun deleteActivity(id: String)
 

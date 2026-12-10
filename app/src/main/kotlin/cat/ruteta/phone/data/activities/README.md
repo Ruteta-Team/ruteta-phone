@@ -18,16 +18,13 @@ La cua llegeix les activitats `PENDING` de Room, tant `PHONE` com `WEAR`. Durant
 
 `ActivityUploadRequest.kt` defineix el cos de la petició. Inclou origen, tipus, dates Unix en mil·lisegons, durada activa en mil·lisegons, distància activa en metres i punts GPS amb seqüència i índex de tram. Les activitats del rellotge també inclouen les mostres de pols. Les del mòbil ometen aquest camp.
 
-### Conversió temporal dels tipus
+### Tipus d'activitat
 
-L'app i Room conserven `RUNNING` i `WALKING`. La funció `ActivityType.toUploadApiValue()` concentra la conversió que necessita actualment el backend.
+L'app, Room i l'API fan servir els mateixos noms: `RUNNING` i `WALKING`. `ActivityType.toUploadApiValue()` envia aquests mateixos noms. L'API també accepta `CYCLING`, que l'app encara no té (està comentat a la funció).
 
-| Tipus intern | Valor enviat |
-| --- | --- |
-| RUNNING | CARRERA |
-| WALKING | EXCURSION |
+Des del script `0005` del backend (10-12-2026), l'API rebutja amb un 400 els noms antics (`CARRERA`, `EXCURSION` i `CAMINAR`) i qualsevol valor en minúscules. Fins al commit `d577eff` l'app enviava `CARRERA` i `EXCURSION`. Com que un 400 és un error permanent, aquelles activitats quedaven en `FAILED`. `SyncWorker` les torna a `PENDING` una sola vegada per instal·lació (`ActivityDao.requeueRejectedWith400`), i el Logcat (`RUTETA_SYNC`) diu quantes.
 
-Quan el backend normalitzi els noms, cal actualitzar aquesta funció. La lectura local també admet noms antics mitjançant `ActivityType.fromStored()`. Un tipus absent o desconegut es tracta actualment com a `WALKING`.
+La lectura local continua admetent els noms antics mitjançant `ActivityType.fromStored()`, també els que arriben del rellotge (`CARRERA` i `EXCURSION`). Un tipus absent o desconegut es tracta com a `WALKING`.
 
 ### Resultats i reintents
 

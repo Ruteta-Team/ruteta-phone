@@ -20,8 +20,29 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
             temporaryHealthConsent = applicationContext.applicationInfo.flags and
                 android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0,
         )
-        val queue = ActivitySyncQueue(RutetaRoomDb.get(applicationContext).activityDao(), uploader)
+        val dao = RutetaRoomDb.get(applicationContext).activityDao()
+        requeueOldTypeFailures(dao)
+        val queue = ActivitySyncQueue(dao, uploader)
         return if (queue.uploadPending()) Result.retry() else Result.success()
+    }
+
+    /**
+     * Una sola vez por instalación: mientras la app enviaba `CARRERA` y `EXCURSION`, la API
+     * nueva las rechazaba con 400 y quedaban en FAILED para siempre. Ahora que se envían
+     * `RUNNING` y `WALKING`, vuelven a la cola. No se repite para no reintentar sin fin
+     * actividades que fallen con 400 por otro motivo.
+     */
+    private suspend fun requeueOldTypeFailures(dao: cat.ruteta.phone.data.ActivityDao) {
+        val prefs = applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        if (prefs.getBoolean(KEY_REQUEUED_ENGLISH_TYPES, false)) return
+        val count = dao.requeueRejectedWith400(System.currentTimeMillis())
+        prefs.edit().putBoolean(KEY_REQUEUED_ENGLISH_TYPES, true).apply()
+        if (count > 0) Log.i("RUTETA_SYNC", "$count actividades rechazadas con 400 vuelven a la cola")
+    }
+
+    private companion object {
+        const val PREFS = "ruteta_sync"
+        const val KEY_REQUEUED_ENGLISH_TYPES = "requeued_english_activity_types"
     }
 }
 
