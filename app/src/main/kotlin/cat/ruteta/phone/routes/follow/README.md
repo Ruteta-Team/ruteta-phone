@@ -56,11 +56,11 @@ Durante el seguimiento, `MapScreen` no llama a `showRoute` (dibujaría la ruta e
 
 ### Flecha de dirección en el marcador
 
-El punto lila del usuario lleva una flecha que gira hacia donde va, para saber hacia qué lado de la ruta avanza.
+El marcador del usuario es una gota lila claro, como la chincheta del logo, con la punta hacia donde va, para saber hacia qué lado de la ruta avanza. Mientras no hay dirección es un punto redondo del mismo color. La posición GPS es el centro de la parte redonda, no la punta.
 
 - `MapScreen` pasa a `updateUserLocation(lat, lng, precisión, centrar, bearing)` el rumbo del GPS (`Location.bearing`), solo si se mueve a 0,5 m/s o más. Parado, el GPS da direcciones al azar.
 - Sin rumbo del GPS, `script.js` lo calcula con el desplazamiento desde la última posición, cuando se ha movido al menos 8 m.
-- Hasta que no hay ninguna dirección, la flecha no se muestra. Parado, se queda la última.
+- Parado, se queda la última dirección.
 - Estilos en `style.css` (`.user-location`, `.user-dot`, `.user-heading`).
 - Es la dirección de avance, no la de la brújula: gira al caminar, no al girar el móvil en la mano.
 

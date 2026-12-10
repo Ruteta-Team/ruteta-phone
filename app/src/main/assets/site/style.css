@@ -99,43 +99,36 @@ body.dark-theme .leaflet-control-attribution a {
 }
 
 
-/* Marcador del usuario: punto lila y flecha que gira hacia la dirección de avance */
+/* Marcador del usuario: gota lila claro (como la chincheta del logo) que apunta hacia donde va.
+   La posición GPS es el centro de la parte redonda: (22px, 26px) dentro del icono de 44x44. */
 .user-location {
     position: relative;
     width: 44px;
     height: 44px;
 }
 
+/* Sin dirección conocida: punto redondo del mismo lila */
 .user-dot {
     position: absolute;
-    left: 10px;
-    top: 10px;
-    width: 24px;
-    height: 24px;
+    left: 13px;
+    top: 17px;
+    width: 18px;
+    height: 18px;
     box-sizing: border-box;
     border-radius: 50%;
-    background-color: #A22FFF;
+    background-color: #C4A3FF;
     border: 3px solid #FFFFFF;
-    box-shadow: 0 0 10px rgba(162, 47, 255, 0.7);
+    box-shadow: 0 0 8px rgba(124, 58, 237, 0.6);
 }
 
-/* Ocupa todo el marcador y gira sobre su centro; la punta queda encima del punto */
+/* Con dirección: la gota gira sobre la posición GPS */
 .user-heading {
     display: none;
     position: absolute;
-    inset: 0;
-    transform-origin: 50% 50%;
-    transition: transform 0.4s ease;
-}
-
-.user-heading::before {
-    content: '';
-    position: absolute;
-    left: 50%;
+    left: 0;
     top: 0;
-    transform: translateX(-50%);
-    border-left: 8px solid transparent;
-    border-right: 8px solid transparent;
-    border-bottom: 13px solid #A22FFF;
-    filter: drop-shadow(0 0 2px #FFFFFF);
+    transform-origin: 22px 26px;
+    transition: transform 0.4s ease;
+    filter: drop-shadow(0 0 3px rgba(124, 58, 237, 0.6));
+    overflow: visible;
 }
