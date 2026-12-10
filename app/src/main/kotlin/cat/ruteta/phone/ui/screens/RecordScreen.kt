@@ -18,13 +18,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Layers
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -51,7 +48,6 @@ import cat.ruteta.phone.ui.theme.DarkCardBorder
 import cat.ruteta.phone.ui.theme.DarkPurplePrimary
 import cat.ruteta.phone.ui.theme.LightCardBackground
 import cat.ruteta.phone.ui.theme.LightCardBorder
-import cat.ruteta.phone.ui.theme.PurpleDarkPill
 import cat.ruteta.phone.ui.theme.PurplePrimary
 import cat.ruteta.phone.ui.theme.RutetaTheme
 import cat.ruteta.phone.ui.util.Fmt
@@ -69,7 +65,6 @@ import cat.ruteta.phone.ui.util.Fmt
 fun RecordScreen(
     modifier: Modifier = Modifier,
     isDark: Boolean = isSystemInDarkTheme(),
-    onClose: () -> Unit = {},
     onStartRecording: (ActivityType) -> Unit = {},
     onPause: () -> Unit = {},
     onResume: () -> Unit = {},
@@ -99,7 +94,7 @@ fun RecordScreen(
             onResume = onResume,
             onFinish = onFinish,
         )
-        else -> RecordPickerScreen(modifier, isDark, onClose, onStartRecording)
+        else -> RecordPickerScreen(modifier, isDark, onStartRecording)
     }
 }
 
@@ -107,7 +102,6 @@ fun RecordScreen(
 private fun RecordPickerScreen(
     modifier: Modifier,
     isDark: Boolean,
-    onClose: () -> Unit,
     onStartRecording: (ActivityType) -> Unit,
 ) {
     val markedRoute by RouteSelectionManager.selected.collectAsStateWithLifecycle()
@@ -131,33 +125,15 @@ private fun RecordPickerScreen(
             showMarkedRoute = true,
         )
 
-        // 2. BARRAS FLOTANTES DE CABECERA (X, estado GPS, Layers)
+        // 2. CABECERA FLOTANTE: estado del GPS
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(top = 20.dp, start = 16.dp, end = 16.dp)
                 .align(Alignment.TopCenter),
-            horizontalArrangement = Arrangement.SpaceBetween,
+            horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            // Botón Salir / Cerrar 'X'
-            Box(
-                modifier = Modifier
-                    .size(44.dp)
-                    .clip(CircleShape)
-                    .background(if (isDark) Color(0xFF541F77) else PurpleDarkPill),
-                contentAlignment = Alignment.Center,
-            ) {
-                IconButton(onClick = onClose) {
-                    Icon(
-                        imageVector = Icons.Default.Close,
-                        contentDescription = "Cerrar",
-                        tint = Color.White,
-                        modifier = Modifier.size(20.dp),
-                    )
-                }
-            }
-
             // Indicador de precisión de la última posición recibida
             Surface(
                 shape = RoundedCornerShape(50.dp),
@@ -180,24 +156,6 @@ private fun RecordPickerScreen(
                         fontWeight = FontWeight.Bold,
                         fontSize = 13.sp,
                         color = if (isDark) Color.White else Color(0xFF1E293B),
-                    )
-                }
-            }
-
-            // Botón Capas de mapa
-            Box(
-                modifier = Modifier
-                    .size(44.dp)
-                    .clip(CircleShape)
-                    .background(if (isDark) Color(0xFF541F77) else PurpleDarkPill),
-                contentAlignment = Alignment.Center,
-            ) {
-                IconButton(onClick = { }) {
-                    Icon(
-                        imageVector = Icons.Default.Layers,
-                        contentDescription = "Capas del mapa",
-                        tint = Color.White,
-                        modifier = Modifier.size(20.dp),
                     )
                 }
             }
