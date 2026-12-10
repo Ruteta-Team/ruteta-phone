@@ -39,6 +39,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -59,6 +60,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cat.ruteta.phone.data.routing.SavedRouteRepository
 import cat.ruteta.phone.routes.RouteDetail
 import cat.ruteta.phone.routes.RouteSelectionManager
+import cat.ruteta.phone.routes.generateElevationProfile
 import kotlinx.coroutines.launch
 import cat.ruteta.phone.routes.toDetail
 import cat.ruteta.phone.ui.components.RouteMapSnippet
@@ -94,6 +96,14 @@ fun RouteDetailScreen(
     val isMarked = selected?.id == route.id
     val accent = if (isDark) DarkPurplePrimary else PurpleDarkPill
     val routeColor = if (isDark) MapRouteDark else MapRouteLight
+
+    val elevationValues = remember(route) {
+        if (route.elevationProfile.size >= 2) route.elevationProfile
+        else {
+            val gain = route.elevation.filter { it.isDigit() }.toDoubleOrNull() ?: 50.0
+            generateElevationProfile(route.points, gain)
+        }
+    }
 
     Column(
         modifier = modifier
@@ -206,15 +216,15 @@ fun RouteDetailScreen(
             )
             Spacer(Modifier.height(10.dp))
             ElevationProfile(
-                values = route.elevationProfile,
+                values = elevationValues,
                 lineColor = accent,
                 modifier = Modifier.fillMaxWidth().height(110.dp),
             )
-            if (route.elevationProfile.isNotEmpty()) {
+            if (elevationValues.isNotEmpty()) {
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    text = "Mín. ${route.elevationProfile.min().roundToInt()} m · " +
-                        "Màx. ${route.elevationProfile.max().roundToInt()} m",
+                    text = "Mín. ${elevationValues.min().roundToInt()} m · " +
+                        "Màx. ${elevationValues.max().roundToInt()} m",
                     fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f),
                 )

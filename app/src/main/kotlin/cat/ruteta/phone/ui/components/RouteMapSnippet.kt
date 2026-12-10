@@ -1,9 +1,16 @@
 package cat.ruteta.phone.ui.components
 
 import android.annotation.SuppressLint
+import android.util.Log
 import android.view.View
+import android.webkit.ConsoleMessage
+import android.webkit.WebChromeClient
+import android.webkit.WebResourceError
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
+import android.webkit.WebViewClient
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -63,6 +70,45 @@ fun RouteMapSnippet(
                         true
                     }
 
+                    webChromeClient = object : WebChromeClient() {
+                        override fun onConsoleMessage(consoleMessage: ConsoleMessage?): Boolean {
+                            Log.d(
+                                "RouteMapSnippet",
+                                "JS Console [${consoleMessage?.messageLevel()}]: ${consoleMessage?.message()} (line ${consoleMessage?.lineNumber()})"
+                            )
+                            return true
+                        }
+                    }
+
+                    webViewClient = object : WebViewClient() {
+                        override fun onPageFinished(view: WebView?, url: String?) {
+                            super.onPageFinished(view, url)
+                            Log.d("RouteMapSnippet", "onPageFinished: $url")
+                            evaluateJavascript(
+                                "if (window.invalidateSnippetMap) { window.invalidateSnippetMap(); }",
+                                null
+                            )
+                        }
+
+                        override fun onReceivedError(
+                            view: WebView?,
+                            request: WebResourceRequest?,
+                            error: WebResourceError?
+                        ) {
+                            super.onReceivedError(view, request, error)
+                            Log.e("RouteMapSnippet", "WebView Error: ${error?.description} for URL: ${request?.url}")
+                        }
+
+                        override fun onReceivedHttpError(
+                            view: WebView?,
+                            request: WebResourceRequest?,
+                            errorResponse: WebResourceResponse?
+                        ) {
+                            super.onReceivedHttpError(view, request, errorResponse)
+                            Log.e("RouteMapSnippet", "WebView HTTP Error: ${errorResponse?.statusCode} for URL: ${request?.url}")
+                        }
+                    }
+
                     val hexColor = String.format("#%06X", (0xFFFFFF and routeColor.hashCode()))
                     val coordsJson = Gson().toJson(points.map { listOf(it.lng, it.lat) })
 
@@ -82,8 +128,20 @@ fun RouteMapSnippet(
                             <div id="map"></div>
                             <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
                             <script>
+                                var map = null;
+                                var polyline = null;
+
+                                window.invalidateSnippetMap = function() {
+                                    if (map) {
+                                        map.invalidateSize();
+                                        if (polyline) {
+                                            map.fitBounds(polyline.getBounds(), { padding: [20, 20], maxZoom: 16 });
+                                        }
+                                    }
+                                };
+
                                 try {
-                                    var map = L.map('map', {
+                                    map = L.map('map', {
                                         zoomControl: false,
                                         dragging: false,
                                         touchZoom: false,
@@ -100,15 +158,19 @@ fun RouteMapSnippet(
 
                                     var coords = $coordsJson;
                                     var latLngs = coords.map(function(c) { return [c[1], c[0]]; });
-                                    var polyline = L.polyline(latLngs, {
+                                    polyline = L.polyline(latLngs, {
                                         color: '$hexColor',
                                         weight: 4,
                                         opacity: 0.9
                                     }).addTo(map);
 
                                     map.fitBounds(polyline.getBounds(), { padding: [20, 20], maxZoom: 16 });
+
+                                    setTimeout(function() {
+                                        window.invalidateSnippetMap();
+                                    }, 200);
                                 } catch (e) {
-                                    // Silencioso: si falla el CDN, el fondo RouteSketch ya está visible
+                                    console.error("Leaflet init error: " + e);
                                 }
                             </script>
                         </body>

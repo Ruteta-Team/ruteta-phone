@@ -12,6 +12,13 @@ import java.net.UnknownHostException
 
 class RemoteRouteRepositoryTest {
 
+    private open class FakeRouteApiService : RouteApiService {
+        override suspend fun uploadRoute(request: RouteUploadRequest): Response<RemoteSavedRoute> = TODO()
+        override suspend fun getRoutes(): Response<List<RemoteSavedRoute>> = TODO()
+        override suspend fun getRoute(id: Long): Response<RemoteSavedRoute> = TODO()
+        override suspend fun previewRoute(request: RoutePreviewRequest): Response<RoutePreviewResponse> = TODO()
+    }
+
     private val sampleRequest = RoutePreviewRequest(
         profile = "foot-walking",
         waypoints = listOf(
@@ -24,7 +31,7 @@ class RemoteRouteRepositoryTest {
     @Test
     fun `devuelve exito cuando la geometria LineString es valida`() = runTest {
         val repo = RemoteRouteRepository(
-            object : RouteApiService {
+            object : FakeRouteApiService() {
                 override suspend fun previewRoute(request: RoutePreviewRequest): Response<RoutePreviewResponse> {
                     return Response.success(
                         RoutePreviewResponse(
@@ -49,7 +56,7 @@ class RemoteRouteRepositoryTest {
     @Test
     fun `devuelve error recuperable ante HTTP 422 cuando no hay camino peatonal`() = runTest {
         val repo = RemoteRouteRepository(
-            object : RouteApiService {
+            object : FakeRouteApiService() {
                 override suspend fun previewRoute(request: RoutePreviewRequest): Response<RoutePreviewResponse> {
                     return Response.error(
                         422,
@@ -67,7 +74,7 @@ class RemoteRouteRepositoryTest {
     @Test
     fun `devuelve error recuperable ante HTTP 503 cuando el proveedor no esta disponible`() = runTest {
         val repo = RemoteRouteRepository(
-            object : RouteApiService {
+            object : FakeRouteApiService() {
                 override suspend fun previewRoute(request: RoutePreviewRequest): Response<RoutePreviewResponse> {
                     return Response.error(
                         503,
@@ -85,7 +92,7 @@ class RemoteRouteRepositoryTest {
     @Test
     fun `devuelve error recuperable si la geometria viene vacia o incompleta`() = runTest {
         val repo = RemoteRouteRepository(
-            object : RouteApiService {
+            object : FakeRouteApiService() {
                 override suspend fun previewRoute(request: RoutePreviewRequest): Response<RoutePreviewResponse> {
                     return Response.success(
                         RoutePreviewResponse(
@@ -104,14 +111,14 @@ class RemoteRouteRepositoryTest {
     @Test
     fun `maneja fallos de red y timeout como errores recuperables`() = runTest {
         val offlineRepo = RemoteRouteRepository(
-            object : RouteApiService {
+            object : FakeRouteApiService() {
                 override suspend fun previewRoute(request: RoutePreviewRequest): Response<RoutePreviewResponse> {
                     throw UnknownHostException("offline")
                 }
             },
         )
         val timeoutRepo = RemoteRouteRepository(
-            object : RouteApiService {
+            object : FakeRouteApiService() {
                 override suspend fun previewRoute(request: RoutePreviewRequest): Response<RoutePreviewResponse> {
                     throw SocketTimeoutException("timeout")
                 }

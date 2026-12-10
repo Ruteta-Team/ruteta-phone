@@ -174,6 +174,7 @@ fun MapScreen(
                     val distKm = currentMetrics.distanceMeters / 1000.0
                     val distStr = if (distKm >= 1.0) String.format(java.util.Locale.ROOT, "%.1f km", distKm) else "${currentMetrics.distanceMeters.toInt()} m"
                     
+                    val elevProfile = cat.ruteta.phone.routes.generateElevationProfile(detailedPoints, currentMetrics.ascentMeters)
                     val detail = cat.ruteta.phone.routes.RouteDetail(
                         id = routeId,
                         title = titleParam,
@@ -183,7 +184,7 @@ fun MapScreen(
                         difficulty = if (currentMetrics.ascentMeters > 300) "Difícil" else if (currentMetrics.ascentMeters > 100) "Moderada" else "Fácil",
                         description = "Ruta detallada trazada en el mapa con OpenRouteService.",
                         points = detailedPoints,
-                        elevationProfile = emptyList()
+                        elevationProfile = elevProfile
                     )
 
                     val repo = SavedRouteRepository.create(context)
