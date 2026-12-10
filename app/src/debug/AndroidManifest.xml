@@ -1,5 +1,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <application>
+        <activity
+            android:name="cat.ruteta.phone.debug.ActivityUploadProbeActivity"
+            android:exported="true"
+            android:permission="android.permission.DUMP" />
         <receiver android:name="cat.ruteta.phone.debug.WearImportProbeReceiver"
             android:exported="true" android:permission="android.permission.DUMP" />
         <service android:name="cat.ruteta.phone.debug.DataLayerProbeService" android:exported="true">

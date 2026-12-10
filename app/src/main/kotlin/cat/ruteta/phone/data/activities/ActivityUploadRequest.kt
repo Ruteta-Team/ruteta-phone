@@ -27,6 +27,7 @@ internal data class ActivityUploadPoint(
 
 /** Temporary wire names. Change this mapping when the backend switches to English enums. */
 internal fun ActivityType.toUploadApiValue(): String = when (this) {
-    ActivityType.RUNNING -> "CARRERA"
-    ActivityType.WALKING -> "EXCURSION"
+    ActivityType.RUNNING -> "RUNNING"
+    ActivityType.WALKING -> "WALKING"
+    //ActivityType.CYCLING -> "CYCLING"
 }
