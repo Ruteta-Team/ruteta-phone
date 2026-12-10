@@ -78,7 +78,13 @@ fun ActiveRecordingScreen(
 
     Box(modifier = modifier.fillMaxSize().background(Color(0xFF101213))) {
         // 1. Mapa de fondo con la ubicación en vivo (y la ruta marcada, si hay una)
-        MapScreen(modifier = Modifier.fillMaxSize(), showTopBar = false)
+        MapScreen(
+            modifier = Modifier.fillMaxSize(),
+            showTopBar = false,
+            enableWaypointSelection = false,
+            showMarkedRoute = true,
+            followMarkedRoute = true,
+        )
 
         // 2. Cabecera flotante: tipo de actividad + estado del GPS
         Row(
