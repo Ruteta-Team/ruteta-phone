@@ -54,6 +54,22 @@ GPS (posiciones ≤ 25 m) ──┘        │
 
 Durante el seguimiento, `MapScreen` no llama a `showRoute` (dibujaría la ruta entera y movería la vista); usa `updateRouteFollow`.
 
+### Flecha de dirección en el marcador
+
+El punto lila del usuario lleva una flecha que gira hacia donde va, para saber hacia qué lado de la ruta avanza.
+
+- `MapScreen` pasa a `updateUserLocation(lat, lng, precisión, centrar, bearing)` el rumbo del GPS (`Location.bearing`), solo si se mueve a 0,5 m/s o más. Parado, el GPS da direcciones al azar.
+- Sin rumbo del GPS, `script.js` lo calcula con el desplazamiento desde la última posición, cuando se ha movido al menos 8 m.
+- Hasta que no hay ninguna dirección, la flecha no se muestra. Parado, se queda la última.
+- Estilos en `style.css` (`.user-location`, `.user-dot`, `.user-heading`).
+- Es la dirección de avance, no la de la brújula: gira al caminar, no al girar el móvil en la mano.
+
+## Mapa en la pantalla de la ruta (`RouteMapSnippet`)
+
+La pantalla de detalle de una ruta (la del botón «Iniciar ruta») ya ponía una WebView con Leaflet encima del dibujo del trazado (`RouteSketch`), pero solo se veía el dibujo. Leaflet calcula el tamaño del mapa al crearlo, y la WebView todavía podía medir 0; sin recalcularlo, no carga ninguna tesela ni dibuja la línea.
+
+Ahora se recalcula el tamaño y se encuadra la ruta (`window.fitRoute`) al terminar de cargar la página, otra vez a los 300 ms y cada vez que la vista cambia de tamaño. Si aun así falla (sin red, sin Leaflet o teselas bloqueadas), el motivo sale en el Logcat con la etiqueta `RouteMapSnippet` y el dibujo del trazado sigue visible. El mismo componente se usa en las tarjetas de rutas del Perfil.
+
 ## Cómo comprobarlo
 
 - **Tests:** `./gradlew :app:testDebugUnitTest --tests "cat.ruteta.phone.routes.follow.*"`. Prueban entrar por la mitad, que el avance no vuelva atrás, salirse y volver, terminar, y las rutas circulares.
