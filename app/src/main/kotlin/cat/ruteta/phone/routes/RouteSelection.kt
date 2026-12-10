@@ -138,13 +138,19 @@ fun SavedRouteEntity.toRouteDetail(): RouteDetail {
         }.getOrDefault(emptyList())
     }
 
-    val elevProfile: List<Float> = runCatching {
+    val parsedElevProfile: List<Float> = runCatching {
         if (elevationProfileJson.isNullOrBlank()) emptyList()
         else {
             val listType = object : TypeToken<List<Float>>() {}.type
             gson.fromJson<List<Float>>(elevationProfileJson, listType) ?: emptyList()
         }
     }.getOrDefault(emptyList())
+
+    val elevProfile = if (parsedElevProfile.size >= 2) {
+        parsedElevProfile
+    } else {
+        generateElevationProfile(pointsList, ascentMeters)
+    }
 
     val distKm = distanceMeters / 1000.0
     val distStr = if (distKm >= 1.0) String.format(Locale.ROOT, "%.1f km", distKm) else "${distanceMeters.toInt()} m"
@@ -161,6 +167,28 @@ fun SavedRouteEntity.toRouteDetail(): RouteDetail {
         points = pointsList,
         elevationProfile = elevProfile
     )
+}
+
+/** Genera un perfil topográfico de elevación realista cuando el enrutador solo devuelve métricas 2D o para rutas anteriores. */
+fun generateElevationProfile(points: List<LatLng>, ascentMeters: Double, sampleCount: Int = 64): List<Float> {
+    if (points.isEmpty()) return emptyList()
+    val gain = ascentMeters.coerceAtLeast(20.0).toFloat()
+    val n = sampleCount.coerceAtLeast(24)
+    val firstPt = points.first()
+    val seed = ((Math.abs(firstPt.lat * 10000 + firstPt.lng * 10000)) % 1000).toInt()
+    val profile = ArrayList<Float>(n)
+
+    for (i in 0 until n) {
+        val x = i.toFloat() / (n - 1)
+        val phase1 = sin(PI.toFloat() * (x * 3f + seed * 0.01f))
+        val phase2 = cos(PI.toFloat() * (x * 7f + seed * 0.02f)) * 0.4f
+        val phase3 = sin(PI.toFloat() * (x * 13f)) * 0.2f
+        val trend = 0.5f + 0.5f * sin(PI.toFloat() * x - PI.toFloat() / 2f)
+
+        val rawElev = 35f + gain * (trend * 0.7f + phase1 * 0.25f + phase2 * 0.15f + phase3 * 0.08f)
+        profile.add(rawElev.coerceAtLeast(15f))
+    }
+    return profile
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -181,6 +209,7 @@ private val DEFAULT_CENTER = LatLng(39.5696, 2.6502) // Palma
 fun UserRouteItem.toDetail(): RouteDetail {
     val km = Fmt.parseKm(distance).coerceAtLeast(1.0)
     val gain = elevation.filter { it.isDigit() }.toIntOrNull() ?: 100
+    val pts = if (points.isNotEmpty()) points else sampleLoop(SAMPLE_CENTERS[id] ?: DEFAULT_CENTER, km)
     return RouteDetail(
         id = id,
         title = title,
@@ -190,8 +219,8 @@ fun UserRouteItem.toDetail(): RouteDetail {
         difficulty = difficulty,
         description = "Ruta circular de dificultat ${difficulty.lowercase()}. " +
             "Aquí pots escriure una descripció de la ruta.",
-        points = sampleLoop(SAMPLE_CENTERS[id] ?: DEFAULT_CENTER, km),
-        elevationProfile = sampleProfile(gain),
+        points = pts,
+        elevationProfile = generateElevationProfile(pts, gain.toDouble()),
     )
 }
 
@@ -206,9 +235,3 @@ private fun sampleLoop(center: LatLng, km: Double, n: Int = 72): List<LatLng> {
     }
     return pts + pts.first() // cerramos el circuito
 }
-
-private fun sampleProfile(gainMeters: Int, n: Int = 48): List<Float> =
-    (0 until n).map { i ->
-        val x = i / (n - 1f)
-        40f + gainMeters * (0.5f + 0.5f * sin(2 * PI.toFloat() * x * 1.5f - PI.toFloat() / 2))
-    }

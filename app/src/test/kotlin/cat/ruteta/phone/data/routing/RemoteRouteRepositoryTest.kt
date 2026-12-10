@@ -27,6 +27,13 @@ private abstract class FakeRouteApiService : RouteApiService {
 
 class RemoteRouteRepositoryTest {
 
+    private open class FakeRouteApiService : RouteApiService {
+        override suspend fun uploadRoute(request: RouteUploadRequest): Response<RemoteSavedRoute> = TODO()
+        override suspend fun getRoutes(): Response<List<RemoteSavedRoute>> = TODO()
+        override suspend fun getRoute(id: Long): Response<RemoteSavedRoute> = TODO()
+        override suspend fun previewRoute(request: RoutePreviewRequest): Response<RoutePreviewResponse> = TODO()
+    }
+
     private val sampleRequest = RoutePreviewRequest(
         profile = "foot-walking",
         waypoints = listOf(
