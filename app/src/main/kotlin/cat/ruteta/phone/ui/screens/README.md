@@ -25,5 +25,5 @@ Las pantallas que los muestran usan los componentes de `ui/components` (`Seccion
 | Pantalla | Qué hay |
 |---|---|
 | `RouteDetailScreen` | Debajo de la descripción, los puntos de interés de la ruta con sus fotos. Solo en las rutas guardadas en la API (`remote_<id>`). |
-| `ActivityPoisScreen` | Se abre al tocar una actividad en el perfil: título, fecha, métricas y sus puntos de interés con sus fotos. |
+| `ActivityPoisScreen` | Se abre al tocar una actividad en el perfil: título, fecha, métricas y sus puntos de interés con sus fotos. El menú ⋮ deja cambiarle el nombre y borrarla (ver [`data/activities/README.md`](../../data/activities/README.md)). |
 | `ProfileScreen` | El avatar muestra la foto de perfil. Al tocarlo se puede hacer una foto, elegirla de la galería o quitar la propia. El menú de configuración tiene «Editar el nom». |

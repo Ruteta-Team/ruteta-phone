@@ -45,6 +45,17 @@ En compilacions depurables, abans de pujar una activitat del rellotge amb pols, 
 
 El backend només desa el pols amb consentiment de salut. Atorgar-lo després d'una pujada no recupera les mostres que el servidor ja havia omès. Repetir el PUT de l'activitat amb el mateix UUID tampoc modifica el registre existent.
 
+## Canviar el nom i esborrar
+
+En tocar una activitat del perfil s'obre [ActivityPoisScreen](../../ui/screens/ActivityPoisScreen.kt). El seu menú de més opcions (⋮) té dues accions:
+
+| Acció | Requisit | Què fa |
+| --- | --- | --- |
+| «Canviar el nom» | RX-02 | Demana el nom nou (d'1 a 100 caràcters) i envia `PATCH /api/v1/activities/{id}` amb `title`. La pantalla mostra de seguida la resposta de l'API i el perfil torna a carregar la llista. |
+| «Esborrar l'activitat» | RX-07 | Després de confirmar-ho, envia `DELETE /api/v1/activities/{id}`. L'API esborra l'activitat amb el recorregut, el pols, els punts d'interès i les fotos. També s'esborra la còpia local de Room, si l'activitat es va gravar en aquest mòbil. La pantalla es tanca i el perfil torna a carregar la llista. |
+
+[ActivityEditRepository](ActivityEditRepository.kt) fa les dues peticions amb el client autenticat d'`ActivityNetworkClient`. Els errors arriben com a `ErrorFotos` amb el text que es mostra a l'usuari, igual que als punts d'interès: per exemple, «Aquesta activitat ja no existeix.» si l'API respon `404 ACTIVIDAD_NO_EXISTE`.
+
 ## Limitacions i verificació
 
 - Encara falta la pantalla de consentiment de salut.
