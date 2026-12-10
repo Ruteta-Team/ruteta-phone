@@ -134,7 +134,7 @@ body.dark-theme .user-location {
     box-shadow: 0 0 8px var(--user-glow);
 }
 
-/* Con dirección: la gota gira sobre la posición GPS */
+/* Con dirección: la flecha gira sobre la posición GPS */
 .user-heading {
     display: none;
     position: absolute;
