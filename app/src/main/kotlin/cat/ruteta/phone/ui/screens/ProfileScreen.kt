@@ -1,16 +1,6 @@
 package cat.ruteta.phone.ui.screens
 
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import cat.ruteta.phone.R
-import cat.ruteta.phone.data.routing.SavedRouteRepository
-import cat.ruteta.phone.routes.LatLng
-import cat.ruteta.phone.routes.RouteDetail
-import cat.ruteta.phone.routes.toDetail
-import cat.ruteta.phone.ui.components.RouteMapSnippet
-import cat.ruteta.phone.ui.components.RouteSketch
-
+import android.content.Context
 import android.content.res.Configuration
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -47,30 +37,36 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import cat.ruteta.phone.data.UserProfile
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import cat.ruteta.phone.R
+import cat.ruteta.phone.data.RutetaApi
 import cat.ruteta.phone.data.SesionStore
+import cat.ruteta.phone.data.UserProfile
 import cat.ruteta.phone.data.activities.ActivityNetworkClient
 import cat.ruteta.phone.data.activities.RemoteProfileActivityRepository
-import cat.ruteta.phone.ui.viewmodel.ProfileActivitiesState
-import cat.ruteta.phone.ui.viewmodel.ProfileActivitiesViewModel
-import java.time.Instant
-import java.time.ZoneId
+import cat.ruteta.phone.data.routing.SavedRouteRepository
+import cat.ruteta.phone.routes.LatLng
 import cat.ruteta.phone.routes.toDetail
+import cat.ruteta.phone.ui.components.HealthConsentDialog
+import cat.ruteta.phone.ui.components.RouteMapSnippet
 import cat.ruteta.phone.ui.theme.DarkCardBackground
 import cat.ruteta.phone.ui.theme.DarkCardBorder
 import cat.ruteta.phone.ui.theme.DarkPurplePrimary
@@ -82,8 +78,13 @@ import cat.ruteta.phone.ui.theme.PurpleDarkPill
 import cat.ruteta.phone.ui.theme.PurplePrimary
 import cat.ruteta.phone.ui.theme.RutetaTheme
 import cat.ruteta.phone.ui.util.Fmt
+import cat.ruteta.phone.ui.viewmodel.ProfileActivitiesState
+import cat.ruteta.phone.ui.viewmodel.ProfileActivitiesViewModel
+import kotlinx.coroutines.launch
 import java.time.DayOfWeek
+import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.temporal.TemporalAdjusters
 
@@ -111,7 +112,8 @@ fun ProfileScreen(
     onNavigateToRecord: () -> Unit = {},
 ) {
     val context = LocalContext.current
-    val activitiesViewModel = if (LocalInspectionMode.current) {
+    val preview = LocalInspectionMode.current
+    val activitiesViewModel = if (preview) {
         null
     } else {
         viewModel<ProfileActivitiesViewModel>(key = "profile-activities:${userProfile.handle}") {
@@ -124,11 +126,11 @@ fun ProfileScreen(
         ?: ProfileActivitiesState.Loaded(emptyList())
     val activities = (activityState as? ProfileActivitiesState.Loaded)?.activities
     LaunchedEffect(activitiesViewModel) { activitiesViewModel?.loadActivities() }
+
     val savedRepo = remember(context) { SavedRouteRepository.create(context) }
     var routeLoadError by remember { mutableStateOf<String?>(null) }
     var routeLoading by remember { mutableStateOf(false) }
     var routeRefresh by remember { mutableStateOf(0) }
-    val preview = LocalInspectionMode.current
     LaunchedEffect(userProfile.handle, routeRefresh) {
         if (!preview) {
             routeLoading = true
@@ -154,8 +156,25 @@ fun ProfileScreen(
     var showLogoutDialog by remember { mutableStateOf(false) }
     var openedRoute by remember { mutableStateOf<UserRouteItem?>(null) }
 
+    var healthConsentGranted by remember { mutableStateOf<Boolean?>(null) }
+    var showHealthConsentDialog by remember { mutableStateOf(false) }
+    var showRevokeHealthDialog by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+
+    LaunchedEffect(userProfile.handle) {
+        if (!preview) {
+            val token = SesionStore(context).tokenAcceso()
+            if (token != null) {
+                val res = RutetaApi().obtenerConsentimientoSalud(token)
+                if (res is RutetaApi.Resultado.Correcto) {
+                    healthConsentGranted = res.valor
+                }
+            }
+        }
+    }
+
     val savedRouteItems = remember(savedRouteDetails) {
-                savedRouteDetails.map { detail ->
+        savedRouteDetails.map { detail ->
             UserRouteItem(
                 id = detail.id,
                 title = "${detail.title} (Guardada)",
@@ -186,237 +205,266 @@ fun ProfileScreen(
         .uppercase()
 
     Box(modifier = modifier.fillMaxSize()) {
-    LazyColumn(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-            .padding(horizontal = 20.dp, vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
-        // Cabecera Perfil
-        item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = "perfil.",
-                    fontSize = 32.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onBackground,
-                )
-
-                Box {
-                    Box(
-                        modifier = Modifier
-                            .size(42.dp)
-                            .clip(CircleShape)
-                            .background(if (isDark) Color(0xFF23272A) else PurpleDarkPill)
-                            .clickable { showMenu = !showMenu },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Settings,
-                            contentDescription = "Configuración",
-                            tint = Color.White,
-                            modifier = Modifier.size(22.dp),
-                        )
-                    }
-
-                    DropdownMenu(
-                        expanded = showMenu,
-                        onDismissRequest = { showMenu = false },
-                    ) {
-                        DropdownMenuItem(
-                            text = { Text("Tancar sessió", color = MaterialTheme.colorScheme.error) },
-                            onClick = {
-                                showMenu = false
-                                showLogoutDialog = true
-                            },
-                        )
-                    }
-                }
-            }
-        }
-
-        // Datos del Usuario
-        item {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    modifier = Modifier
-                        .size(72.dp)
-                        .clip(CircleShape)
-                        .background(if (isDark) DarkPurplePrimary else PurplePrimary),
-                    contentAlignment = Alignment.Center,
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.background)
+                .padding(horizontal = 20.dp, vertical = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            // Cabecera Perfil
+            item {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        text = initials.ifEmpty { "EA" },
-                        color = Color.White,
+                        text = "perfil.",
+                        fontSize = 32.sp,
                         fontWeight = FontWeight.Bold,
-                        fontSize = 24.sp,
-                    )
-                }
-                Spacer(modifier = Modifier.width(16.dp))
-                Column {
-                    Text(
-                        text = name,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 20.sp,
                         color = MaterialTheme.colorScheme.onBackground,
                     )
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Text(
-                        text = username,
-                        fontSize = 15.sp,
-                        color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f),
-                    )
+
+                    Box {
+                        Box(
+                            modifier = Modifier
+                                .size(42.dp)
+                                .clip(CircleShape)
+                                .background(if (isDark) Color(0xFF23272A) else PurpleDarkPill)
+                                .clickable { showMenu = !showMenu },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Settings,
+                                contentDescription = "Configuración",
+                                tint = Color.White,
+                                modifier = Modifier.size(22.dp),
+                            )
+                        }
+
+                        DropdownMenu(
+                            expanded = showMenu,
+                            onDismissRequest = { showMenu = false },
+                        ) {
+                            DropdownMenuItem(
+                                text = {
+                                    Column {
+                                        Text("Dades de salut i pols")
+                                        Text(
+                                            text = when (healthConsentGranted) {
+                                                true -> "Activat"
+                                                false -> "Desactivat"
+                                                null -> "Comprovant…"
+                                            },
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = if (healthConsentGranted == true) {
+                                                MaterialTheme.colorScheme.primary
+                                            } else {
+                                                MaterialTheme.colorScheme.onSurfaceVariant
+                                            },
+                                        )
+                                    }
+                                },
+                                onClick = {
+                                    showMenu = false
+                                    if (healthConsentGranted == true) {
+                                        showRevokeHealthDialog = true
+                                    } else {
+                                        showHealthConsentDialog = true
+                                    }
+                                },
+                            )
+
+                            DropdownMenuItem(
+                                text = { Text("Tancar sessió", color = MaterialTheme.colorScheme.error) },
+                                onClick = {
+                                    showMenu = false
+                                    showLogoutDialog = true
+                                },
+                            )
+                        }
+                    }
                 }
             }
-        }
 
-        // Estadísticas principales
-        item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceAround,
-            ) {
-                StatItem(label = "Activitats", value = activities?.size?.let { if (it >= 500) "500+" else it.toString() } ?: "—")
-                StatItem(label = "Seguidors", value = "1.204")
-                StatItem(label = "Seguint", value = "312")
-            }
-        }
-
-        // Pestañas (Actividades / Rutas)
-        item {
-            ProfileTabsSegment(
-                selectedTab = selectedTab,
-                onTabSelected = { selectedTab = it },
-                isDark = isDark,
-            )
-        }
-
-        // Contenido según la pestaña seleccionada
-        if (selectedTab == ProfileTabType.ACTIVIDADES) {
-            // Resumen de la semana
+            // Datos del Usuario
             item {
-                val today = LocalDate.now()
-                val weekStart = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
-                val weekEnd = today.with(TemporalAdjusters.nextOrSame(DayOfWeek.SUNDAY))
-                val zone = ZoneId.systemDefault()
-                val weekActivities = activities?.filter { activity ->
-                    val date = Instant.ofEpochMilli(activity.startedAt).atZone(zone).toLocalDate()
-                    date >= weekStart && date <= weekEnd
-                }
-                val dateFormat = DateTimeFormatter.ofPattern("dd/MM")
-                val week = "${weekStart.format(dateFormat)} - ${weekEnd.format(dateFormat)}"
-
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(containerColor = cardBg),
-                    shape = RoundedCornerShape(20.dp),
-                    border = BorderStroke(1.dp, cardBorder),
-                ) {
-                    Column(modifier = Modifier.padding(20.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(
-                                text = "Resum setmanal",
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 18.sp,
-                                color = MaterialTheme.colorScheme.onBackground,
-                            )
-                            Text(
-                                text = week,
-                                fontSize = 14.sp,
-                                color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f),
-                            )
-                        }
-
-                        Spacer(modifier = Modifier.height(16.dp))
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                        ) {
-                            MetricColumn(title = stringResource(R.string.metric_distance), value = weekActivities?.let { Fmt.distanceKm(it.sumOf { activity -> activity.distanceMeters }.toDouble()) } ?: "—")
-                            MetricColumn(title = stringResource(R.string.metric_time), value = weekActivities?.let { Fmt.duration(it.sumOf { activity -> activity.activeDurationSeconds }) } ?: "—")
-                            MetricColumn(title = stringResource(R.string.metric_elevation), value = weekActivities?.let { Fmt.elevation(it.sumOf { activity -> activity.ascentMeters }.toDouble()) } ?: "—")
-                        }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        modifier = Modifier
+                            .size(72.dp)
+                            .clip(CircleShape)
+                            .background(if (isDark) DarkPurplePrimary else PurplePrimary),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = initials.ifEmpty { "" },
+                            color = Color.White,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 24.sp,
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(16.dp))
+                    Column {
+                        Text(
+                            text = name,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 20.sp,
+                            color = MaterialTheme.colorScheme.onBackground,
+                        )
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = username,
+                            fontSize = 15.sp,
+                            color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f),
+                        )
                     }
                 }
             }
 
-            when (activityState) {
-                ProfileActivitiesState.NotLoaded, ProfileActivitiesState.Loading -> item {
-                    Text("Carregant les activitats…")
+            // Estadísticas principales
+            item {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceAround,
+                ) {
+                    StatItem(label = "Activitats", value = activities?.size?.let { if (it >= 500) "500+" else it.toString() } ?: "—")
+                    StatItem(label = "Seguidors", value = "1.204")
+                    StatItem(label = "Seguint", value = "312")
                 }
-                is ProfileActivitiesState.Error -> item {
-                    Column {
-                        Text(activityState.message)
-                        TextButton(onClick = { activitiesViewModel?.loadActivities() }) {
-                            Text("Tornar-ho a provar")
+            }
+
+            // Pestañas (Actividades / Rutas)
+            item {
+                ProfileTabsSegment(
+                    selectedTab = selectedTab,
+                    onTabSelected = { selectedTab = it },
+                    isDark = isDark,
+                )
+            }
+
+            // Contenido según la pestaña seleccionada
+            if (selectedTab == ProfileTabType.ACTIVIDADES) {
+                // Resumen de la semana
+                item {
+                    val today = LocalDate.now()
+                    val weekStart = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+                    val weekEnd = today.with(TemporalAdjusters.nextOrSame(DayOfWeek.SUNDAY))
+                    val zone = ZoneId.systemDefault()
+                    val weekActivities = activities?.filter { activity ->
+                        val date = Instant.ofEpochMilli(activity.startedAt).atZone(zone).toLocalDate()
+                        date >= weekStart && date <= weekEnd
+                    }
+                    val dateFormat = DateTimeFormatter.ofPattern("dd/MM")
+                    val week = "${weekStart.format(dateFormat)} - ${weekEnd.format(dateFormat)}"
+
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = CardDefaults.cardColors(containerColor = cardBg),
+                        shape = RoundedCornerShape(20.dp),
+                        border = BorderStroke(1.dp, cardBorder),
+                    ) {
+                        Column(modifier = Modifier.padding(20.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    text = "Resum setmanal",
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 18.sp,
+                                    color = MaterialTheme.colorScheme.onBackground,
+                                )
+                                Text(
+                                    text = week,
+                                    fontSize = 14.sp,
+                                    color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f),
+                                )
+                            }
+
+                            Spacer(modifier = Modifier.height(16.dp))
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                MetricColumn(title = stringResource(R.string.metric_distance), value = weekActivities?.let { Fmt.distanceKm(it.sumOf { activity -> activity.distanceMeters }.toDouble()) } ?: "—")
+                                MetricColumn(title = stringResource(R.string.metric_time), value = weekActivities?.let { Fmt.duration(it.sumOf { activity -> activity.activeDurationSeconds }) } ?: "—")
+                                MetricColumn(title = stringResource(R.string.metric_elevation), value = weekActivities?.let { Fmt.elevation(it.sumOf { activity -> activity.ascentMeters }.toDouble()) } ?: "—")
+                            }
                         }
                     }
                 }
-                is ProfileActivitiesState.Loaded -> {
-                    if (activityState.activities.isEmpty()) {
-                        item { Text("Encara no tens cap activitat.") }
+
+                when (activityState) {
+                    ProfileActivitiesState.NotLoaded, ProfileActivitiesState.Loading -> item {
+                        Text("Carregant les activitats…")
                     }
-                    items(activityState.activities, key = { it.id }) { activity ->
-                        Card(modifier = Modifier.fillMaxWidth()) {
-                            Column(
-                                modifier = Modifier.padding(16.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                Text(activity.title, fontWeight = FontWeight.Bold)
-                                Text(Fmt.activityDate(activity.startedAt))
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                    MetricColumn(stringResource(R.string.metric_distance), Fmt.distanceKm(activity.distanceMeters.toDouble()))
-                                    MetricColumn(stringResource(R.string.metric_time), Fmt.duration(activity.activeDurationSeconds))
-                                    MetricColumn(stringResource(R.string.metric_elevation), Fmt.elevation(activity.ascentMeters.toDouble()))
+                    is ProfileActivitiesState.Error -> item {
+                        Column {
+                            Text(activityState.message)
+                            TextButton(onClick = { activitiesViewModel?.loadActivities() }) {
+                                Text("Tornar-ho a provar")
+                            }
+                        }
+                    }
+                    is ProfileActivitiesState.Loaded -> {
+                        if (activityState.activities.isEmpty()) {
+                            item { Text("Encara no tens cap activitat.") }
+                        }
+                        items(activityState.activities, key = { it.id }) { activity ->
+                            Card(modifier = Modifier.fillMaxWidth()) {
+                                Column(
+                                    modifier = Modifier.padding(16.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    Text(activity.title, fontWeight = FontWeight.Bold)
+                                    Text(Fmt.activityDate(activity.startedAt))
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                        MetricColumn(stringResource(R.string.metric_distance), Fmt.distanceKm(activity.distanceMeters.toDouble()))
+                                        MetricColumn(stringResource(R.string.metric_time), Fmt.duration(activity.activeDurationSeconds))
+                                        MetricColumn(stringResource(R.string.metric_elevation), Fmt.elevation(activity.ascentMeters.toDouble()))
+                                    }
                                 }
                             }
                         }
                     }
                 }
-            }
-        } else {
-            // Pestaña de Rutas creadas por el usuario
-            if (routeLoading) item { Text("Carregant les rutes…") }
-            routeLoadError?.let { message ->
-                item {
-                    Column {
-                        Text(message)
-                        TextButton(onClick = { routeRefresh++ }) { Text("Tornar-ho a provar") }
+            } else {
+                // Pestaña de Rutas creadas por el usuario
+                if (routeLoading) item { Text("Carregant les rutes…") }
+                routeLoadError?.let { message ->
+                    item {
+                        Column {
+                            Text(message)
+                            TextButton(onClick = { routeRefresh++ }) { Text("Tornar-ho a provar") }
+                        }
                     }
                 }
-            }
-            if (!routeLoading && routeLoadError == null && allUserRoutes.isEmpty()) {
-                item { Text("Encara no tens cap ruta.") }
-            }
-            items(allUserRoutes, key = { it.id }) { route ->
-                UserRouteCard(route = route, isDark = isDark, onClick = { openedRoute = route })
+                if (!routeLoading && routeLoadError == null && allUserRoutes.isEmpty()) {
+                    item { Text("Encara no tens cap ruta.") }
+                }
+                items(allUserRoutes, key = { it.id }) { route ->
+                    UserRouteCard(route = route, isDark = isDark, onClick = { openedRoute = route })
+                }
             }
         }
-    }
 
-    // Pantalla de ruta por encima del perfil
-    openedRoute?.let { route ->
-        val detail = profileDetailMap[route.id] ?: route.toDetail()
-        RouteDetailScreen(
-            route = detail,
-            onBack = { openedRoute = null },
-            onNavigateToRecord = {
-                openedRoute = null
-                onNavigateToRecord()
-            },
-            isDark = isDark,
-        )
-    }
+        // Pantalla de ruta por encima del perfil
+        openedRoute?.let { route ->
+            val detail = profileDetailMap[route.id] ?: route.toDetail()
+            RouteDetailScreen(
+                route = detail,
+                onBack = { openedRoute = null },
+                onNavigateToRecord = {
+                    openedRoute = null
+                    onNavigateToRecord()
+                },
+                isDark = isDark,
+            )
+        }
     }
 
     // Diálogo emergente de confirmación de cierre de sesión
@@ -438,6 +486,65 @@ fun ProfileScreen(
             dismissButton = {
                 TextButton(onClick = { showLogoutDialog = false }) {
                     Text("Tornar enrere", color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.7f))
+                }
+            },
+        )
+    }
+
+    if (showHealthConsentDialog) {
+        HealthConsentDialog(
+            onAccept = {
+                showHealthConsentDialog = false
+                context.getSharedPreferences("ruteta_consent", Context.MODE_PRIVATE)
+                    .edit()
+                    .putBoolean("health_consent_asked_${userProfile.handle}", true)
+                    .apply()
+                scope.launch {
+                    val token = SesionStore(context).tokenAcceso()
+                    if (token != null) {
+                        val res = RutetaApi().actualizarConsentimientoSalud(token, otorgado = true)
+                        if (res is RutetaApi.Resultado.Correcto) {
+                            healthConsentGranted = true
+                        }
+                    }
+                }
+            },
+            onDecline = {
+                showHealthConsentDialog = false
+            },
+        )
+    }
+
+    if (showRevokeHealthDialog) {
+        AlertDialog(
+            onDismissRequest = { showRevokeHealthDialog = false },
+            title = { Text("Retirar consentiment de salut") },
+            text = {
+                Text(
+                    "Si retires aquest permís, s'eliminaran totes les dades de freqüència cardíaca desades fins ara al teu compte i no es guardaran en futures activitats. Aquesta acció no es pot desfer."
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showRevokeHealthDialog = false
+                        scope.launch {
+                            val token = SesionStore(context).tokenAcceso()
+                            if (token != null) {
+                                val res = RutetaApi().actualizarConsentimientoSalud(token, otorgado = false)
+                                if (res is RutetaApi.Resultado.Correcto) {
+                                    healthConsentGranted = false
+                                }
+                            }
+                        }
+                    },
+                ) {
+                    Text("Sí, retirar i esborrar", color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showRevokeHealthDialog = false }) {
+                    Text("Cancel·lar")
                 }
             },
         )
@@ -626,7 +733,7 @@ fun MetricColumn(title: String, value: String) {
 fun ProfileScreenLightPreview() {
     RutetaTheme(darkTheme = false) {
         ProfileScreen(
-            userProfile = UserProfile("Edu Aguiló", "eduaguilo", "edu@example.com"),
+            userProfile = UserProfile("RutetaTest", "rutetatest", "rutetatest@example.com"),
             isDark = false,
         )
     }
@@ -641,7 +748,7 @@ fun ProfileScreenLightPreview() {
 fun ProfileScreenDarkPreview() {
     RutetaTheme(darkTheme = true) {
         ProfileScreen(
-            userProfile = UserProfile("Edu Aguiló", "eduaguilo", "edu@example.com"),
+            userProfile = UserProfile("RutetaTest", "rutetatest", "rutetatest@example.com"),
             isDark = true,
         )
     }
