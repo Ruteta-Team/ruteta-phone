@@ -45,6 +45,19 @@
             android:name="cat.ruteta.phone.gps.LocationTrackingService"
             android:foregroundServiceType="location"
             android:exported="false" />
+
+        <!-- Fotos hechas con la cámara: la app de cámara escribe la foto en un fichero temporal de
+             Ruteta a través de este proveedor. Solo da acceso a esa carpeta, y solo a la app de
+             cámara a la que se le pasa en ese momento. -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fotos"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/rutas_fotos" />
+        </provider>
     </application>
 
 </manifest>

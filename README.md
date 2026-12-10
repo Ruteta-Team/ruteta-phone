@@ -9,6 +9,7 @@ Ruteta és una aplicació per planificar rutes de senderisme i córrer per Mallo
 ## Documentació
 
 - Registre i inici de sessió amb Google i l'API de Ruteta: [`app/src/main/kotlin/cat/ruteta/phone/auth/README.md`](app/src/main/kotlin/cat/ruteta/phone/auth/README.md).
+- Punts d'interès, fotos i perfil: [`app/src/main/kotlin/cat/ruteta/phone/data/fotos/README.md`](app/src/main/kotlin/cat/ruteta/phone/data/fotos/README.md).
 ## Textos en castellà pendents de traduir
 
 Revisió del 9 de desembre de 2026. Els diàlegs de confirmar la finalització, tancar sessió i guardar una ruta ja estan en català. Queden els missatges següents, mostrats com a errors, avisos o notificacions. No s'inclouen comentaris, logs ni noms interns.

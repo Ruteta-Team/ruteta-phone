@@ -32,6 +32,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.automirrored.filled.DirectionsRun
 import androidx.compose.material.icons.filled.Map
 import androidx.compose.material.icons.filled.Navigation
@@ -82,6 +83,17 @@ import cat.ruteta.phone.ui.theme.PurpleDarkPill
 import cat.ruteta.phone.ui.theme.PurplePrimary
 import cat.ruteta.phone.ui.theme.RutetaTheme
 import cat.ruteta.phone.ui.util.Fmt
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.runtime.rememberCoroutineScope
+import cat.ruteta.phone.data.activities.RemoteActivitySummary
+import cat.ruteta.phone.data.fotos.ErrorFotos
+import cat.ruteta.phone.data.fotos.ProfileRepository
+import cat.ruteta.phone.data.fotos.RemoteProfile
+import cat.ruteta.phone.ui.components.FotoRuteta
+import cat.ruteta.phone.ui.components.OpcionFoto
+import cat.ruteta.phone.ui.components.SelectorFoto
+import kotlinx.coroutines.launch
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -153,6 +165,70 @@ fun ProfileScreen(
     var showMenu by remember { mutableStateOf(false) }
     var showLogoutDialog by remember { mutableStateOf(false) }
     var openedRoute by remember { mutableStateOf<UserRouteItem?>(null) }
+    var openedActivity by remember { mutableStateOf<RemoteActivitySummary?>(null) }
+
+    // Perfil en la API: nombre completo y foto de perfil. Mientras llega, se muestra lo que había
+    // guardado en el móvil.
+    val profileRepo = remember(context) { ProfileRepository(context.applicationContext) }
+    val scope = rememberCoroutineScope()
+    var displayName by remember(userProfile) { mutableStateOf(userProfile.name) }
+    var profilePhotoUrl by remember { mutableStateOf(if (preview) null else SesionStore(context).fotoPerfilUrl()) }
+    var profileBusy by remember { mutableStateOf(false) }
+    var profileError by remember { mutableStateOf<String?>(null) }
+    var showAvatarMenu by remember { mutableStateOf(false) }
+    var showNameDialog by remember { mutableStateOf(false) }
+
+    fun applyProfile(profile: RemoteProfile) {
+        displayName = profile.nombreCompleto
+        profilePhotoUrl = profile.fotoPerfilUrl
+    }
+
+    fun profileAction(action: suspend () -> RemoteProfile) {
+        scope.launch {
+            profileBusy = true
+            profileError = null
+            try {
+                applyProfile(action())
+            } catch (e: ErrorFotos) {
+                profileError = e.message
+            } finally {
+                profileBusy = false
+            }
+        }
+    }
+
+    LaunchedEffect(userProfile.handle) {
+        if (!preview) {
+            try {
+                applyProfile(profileRepo.get())
+            } catch (_: ErrorFotos) {
+                // Sin conexión se queda lo guardado en el móvil; no hace falta avisar.
+            }
+        }
+    }
+
+    // Hacer la foto de perfil con la cámara o elegirla de la galería. Se compone siempre, aunque
+    // esté cerrada, porque la foto vuelve cuando la hoja ya se ha cerrado.
+    SelectorFoto(
+        visible = showAvatarMenu,
+        titulo = "Foto de perfil",
+        onCerrar = { showAvatarMenu = false },
+        onFoto = { uri -> profileAction { profileRepo.uploadPhoto(uri) } },
+        opcionesExtra = {
+            // Solo se puede quitar la foto subida a Ruteta (su dirección es de la API); la de
+            // Google es la que se muestra cuando no hay ninguna propia.
+            if (profilePhotoUrl?.startsWith("/") == true) {
+                OpcionFoto(
+                    icono = { Icon(Icons.Default.DeleteOutline, contentDescription = null, tint = MaterialTheme.colorScheme.error) },
+                    texto = "Treure la foto",
+                    color = MaterialTheme.colorScheme.error,
+                ) {
+                    showAvatarMenu = false
+                    profileAction { profileRepo.deletePhoto() }
+                }
+            }
+        },
+    )
 
     val savedRouteItems = remember(savedRouteDetails) {
                 savedRouteDetails.map { detail ->
@@ -176,7 +252,7 @@ fun ProfileScreen(
         savedRouteDetails.associateBy { it.id }
     }
 
-    val name = userProfile.name
+    val name = displayName
     val username = userProfile.handle
     val initials = name.split(" ")
         .asSequence()
@@ -229,6 +305,13 @@ fun ProfileScreen(
                         onDismissRequest = { showMenu = false },
                     ) {
                         DropdownMenuItem(
+                            text = { Text("Editar el nom") },
+                            onClick = {
+                                showMenu = false
+                                showNameDialog = true
+                            },
+                        )
+                        DropdownMenuItem(
                             text = { Text("Tancar sessió", color = MaterialTheme.colorScheme.error) },
                             onClick = {
                                 showMenu = false
@@ -242,20 +325,38 @@ fun ProfileScreen(
 
         // Datos del Usuario
         item {
+            Column {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    modifier = Modifier
-                        .size(72.dp)
-                        .clip(CircleShape)
-                        .background(if (isDark) DarkPurplePrimary else PurplePrimary),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = initials.ifEmpty { "EA" },
-                        color = Color.White,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 24.sp,
-                    )
+                // Avatar: la foto de perfil si hay alguna (la propia o la de Google) y, debajo, las
+                // iniciales, que se ven mientras carga o si no hay foto. Al tocarlo se puede cambiar.
+                Box {
+                    Box(
+                        modifier = Modifier
+                            .size(72.dp)
+                            .clip(CircleShape)
+                            .background(if (isDark) DarkPurplePrimary else PurplePrimary)
+                            .clickable(enabled = !profileBusy) { showAvatarMenu = true },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = initials.ifEmpty { "EA" },
+                            color = Color.White,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 24.sp,
+                        )
+                        profilePhotoUrl?.let { url ->
+                            FotoRuteta(
+                                url = url,
+                                contentDescription = "Foto de perfil",
+                                ladoMaximo = 256,
+                                mostrarError = false,
+                                modifier = Modifier.matchParentSize(),
+                            )
+                        }
+                        if (profileBusy) {
+                            CircularProgressIndicator(color = Color.White, strokeWidth = 2.dp, modifier = Modifier.size(28.dp))
+                        }
+                    }
                 }
                 Spacer(modifier = Modifier.width(16.dp))
                 Column {
@@ -272,6 +373,11 @@ fun ProfileScreen(
                         color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f),
                     )
                 }
+            }
+            profileError?.let { message ->
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(text = message, color = MaterialTheme.colorScheme.error, fontSize = 14.sp)
+            }
             }
         }
 
@@ -367,7 +473,8 @@ fun ProfileScreen(
                         item { Text("Encara no tens cap activitat.") }
                     }
                     items(activityState.activities, key = { it.id }) { activity ->
-                        Card(modifier = Modifier.fillMaxWidth()) {
+                        // Al tocarla se abren sus puntos de interés y sus fotos.
+                        Card(modifier = Modifier.fillMaxWidth().clickable { openedActivity = activity }) {
                             Column(
                                 modifier = Modifier.padding(16.dp),
                                 verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -379,6 +486,11 @@ fun ProfileScreen(
                                     MetricColumn(stringResource(R.string.metric_time), Fmt.duration(activity.activeDurationSeconds))
                                     MetricColumn(stringResource(R.string.metric_elevation), Fmt.elevation(activity.ascentMeters.toDouble()))
                                 }
+                                Text(
+                                    text = "Punts d'interès i fotos ›",
+                                    fontSize = 13.sp,
+                                    color = MaterialTheme.colorScheme.primary,
+                                )
                             }
                         }
                     }
@@ -417,6 +529,46 @@ fun ProfileScreen(
             isDark = isDark,
         )
     }
+
+    // Puntos de interés de una actividad, por encima del perfil
+    openedActivity?.let { activity ->
+        ActivityPoisScreen(activity = activity, onBack = { openedActivity = null })
+    }
+    }
+
+    // Cambiar el nombre completo (el nombre de usuario no se puede cambiar)
+    if (showNameDialog) {
+        var newName by remember { mutableStateOf(displayName) }
+        val valid = newName.isNotBlank() && newName.trim().length <= 150
+        AlertDialog(
+            onDismissRequest = { showNameDialog = false },
+            title = { Text(text = "Editar el nom") },
+            text = {
+                OutlinedTextField(
+                    value = newName,
+                    onValueChange = { newName = it.take(150) },
+                    label = { Text("Nom complet") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = valid,
+                    onClick = {
+                        showNameDialog = false
+                        profileAction { profileRepo.updateName(newName) }
+                    },
+                ) {
+                    Text("Desar", color = MaterialTheme.colorScheme.primary)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showNameDialog = false }) {
+                    Text("Cancel·lar", color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.7f))
+                }
+            },
+        )
     }
 
     // Diálogo emergente de confirmación de cierre de sesión

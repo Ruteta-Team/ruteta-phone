@@ -57,7 +57,9 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import cat.ruteta.phone.data.fotos.PoiOwner
 import cat.ruteta.phone.data.routing.SavedRouteRepository
+import cat.ruteta.phone.ui.components.SeccionPuntosInteres
 import cat.ruteta.phone.routes.RouteDetail
 import cat.ruteta.phone.routes.RouteSelectionManager
 import cat.ruteta.phone.routes.generateElevationProfile
@@ -245,6 +247,12 @@ fun RouteDetailScreen(
                 lineHeight = 22.sp,
                 color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.8f),
             )
+
+            // Solo las rutas guardadas en la API pueden tener puntos de interés; las de muestra no.
+            PoiOwner.forRouteId(route.id)?.let { owner ->
+                Spacer(Modifier.height(24.dp))
+                SeccionPuntosInteres(owner = owner, posicionPorDefecto = route.points.firstOrNull())
+            }
         }
 
         // Barra inferior con la acción principal
