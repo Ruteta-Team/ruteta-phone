@@ -313,7 +313,7 @@ fun MapScreen(
     LaunchedEffect(lastLocation, isMapLoaded) {
         lastLocation?.let { loc ->
             webViewRef?.evaluateJavascript(
-                "if (window.updateUserLocation) { window.updateUserLocation(${loc.latitude}, ${loc.longitude}, ${loc.accuracy}, false); }",
+                "if (window.updateUserLocation) { window.updateUserLocation(${loc.latitude}, ${loc.longitude}, ${loc.accuracy}, false, ${loc.bearingOrNull()}); }",
                 null,
             )
         }
@@ -409,7 +409,7 @@ fun MapScreen(
                                 )
                                 lastLocation?.let { loc ->
                                     evaluateJavascript(
-                                        "if (window.updateUserLocation) { window.updateUserLocation(${loc.latitude}, ${loc.longitude}, ${loc.accuracy}, true); }",
+                                        "if (window.updateUserLocation) { window.updateUserLocation(${loc.latitude}, ${loc.longitude}, ${loc.accuracy}, true, ${loc.bearingOrNull()}); }",
                                         null,
                                     )
                                 }
@@ -921,6 +921,13 @@ private fun formatDuration(seconds: Long): String {
     val minutes = totalMinutes % 60L
     return if (hours > 0) "${hours}h ${minutes}m" else "$minutes min"
 }
+
+/**
+ * Dirección de avance para la flecha del marcador, como texto JS: grados desde el norte o `null`.
+ * El GPS solo la da cuando el usuario se mueve; parado, el mapa la calcula con el desplazamiento.
+ */
+private fun android.location.Location.bearingOrNull(): String =
+    if (hasBearing() && hasSpeed() && speed >= 0.5f) bearing.toString() else "null"
 
 /** Lista de puntos como array JS de [lat, lng] para Leaflet. */
 private fun List<cat.ruteta.phone.routes.LatLng>.toJsLatLngs(): String =
