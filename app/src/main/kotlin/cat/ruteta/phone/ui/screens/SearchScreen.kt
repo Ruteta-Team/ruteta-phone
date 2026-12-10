@@ -150,7 +150,7 @@ fun SearchScreen(
     val savedRouteDetails by savedRepo.observeAllRouteDetails().collectAsStateWithLifecycle(initialValue = emptyList())
 
     var searchQuery by remember { mutableStateOf("") }
-    var selectedTab by remember { mutableStateOf(SearchTabType.USUARIOS) }
+    var selectedTab by remember { mutableStateOf(SearchTabType.RUTAS) }
     var openedRoute by remember { mutableStateOf<UserRouteItem?>(null) }
 
     val filteredUsers = remember(searchQuery) {
@@ -216,7 +216,7 @@ fun SearchScreen(
 
         Spacer(modifier = Modifier.height(16.dp))
 
-        // Selector de Pestañas (Usuarios / Rutas)
+        // Selector de Pestañas (Rutas / Usuarios)
         SearchTabsSegment(
             selectedTab = selectedTab,
             onTabSelected = { selectedTab = it },
