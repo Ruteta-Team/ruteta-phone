@@ -90,16 +90,16 @@ window.updateUserLocation = function(latitude, longitude, accuracy = 10, shouldF
     const latLng = [latitude, longitude];
 
     if (!userMarker) {
-        // Gota lila claro, como la chincheta del logo, que apunta hacia donde va el usuario.
+        // Gota como la chincheta del logo que apunta hacia donde va el usuario. Color en style.css: lila con el mapa claro, dorado con el oscuro.
         // La posición GPS es el centro de la parte redonda (22, 26), no el centro del icono.
         const customIcon = L.divIcon({
             className: 'user-marker-container',
             html: '<div class="user-location">' +
                 '<svg class="user-heading" viewBox="0 0 44 44" width="44" height="44">' +
                 '<path d="M22 3 C25.5 10.5 33 15 33 26 A11 11 0 1 1 11 26 C11 15 18.5 10.5 22 3 Z" ' +
-                'fill="#C4A3FF" stroke="#FFFFFF" stroke-width="2.5" stroke-linejoin="round"/>' +
+                'class="user-shape" stroke="#FFFFFF" stroke-width="2.5" stroke-linejoin="round"/>' +
                 '<circle cx="22" cy="26" r="4.5" fill="#FFFFFF"/>' +
-                '<circle cx="22" cy="26" r="2" fill="#7C3AED"/>' +
+                '<circle class="user-core" cx="22" cy="26" r="2"/>' +
                 '</svg>' +
                 '<div class="user-dot"></div>' +
                 '</div>',
