@@ -1,0 +1,62 @@
+# Seguimiento de ruta (`routes/follow`)
+
+Mientras se graba una actividad con una ruta marcada, el mapa va borrando la línea lila a medida que el usuario avanza, y si no está en la ruta le dibuja el camino a pie hasta ella. No hace falta empezar en el punto de inicio: se entra por el punto más cercano.
+
+## Archivos
+
+| Archivo | Qué hace |
+|---|---|
+| `RouteGeo.kt` | Cálculos sobre la ruta: distancia entre puntos (haversine), metros acumulados, proyección de una posición sobre un tramo y búsqueda del punto más cercano. |
+| `RouteProgressTracker.kt` | Recibe posiciones y decide la fase (`APPROACHING`, `ON_ROUTE`, `OFF_ROUTE` y `FINISHED`), lo que falta por recorrer y el punto por el que entrar. No usa Android ni la red, así que se prueba con tests normales. |
+| `RouteFollower.kt` | Une el tracker con la app: escucha la grabación, la ruta marcada y el GPS, pide a la API el camino hasta la ruta y publica `state` para el mapa. |
+
+## Cómo encaja
+
+```
+RecordingManager.session ─┐
+RouteSelectionManager ────┼─► RouteFollower ─► RouteProgressTracker
+GPS (posiciones ≤ 25 m) ──┘        │
+                                   ├─► POST /api/v1/routes/preview (camino hasta la ruta)
+                                   ▼
+                          RouteFollower.state ─► MapScreen ─► script.js (Leaflet)
+```
+
+- **Cuándo funciona:** solo si hay a la vez una grabación abierta y una ruta marcada. Al guardar o descartar la actividad, o al desmarcar la ruta, `state` pasa a `null` y el mapa vuelve a enseñar la ruta entera.
+- **Quién lo arranca:** el mapa de `ActiveRecordingScreen` (`MapScreen(followMarkedRoute = true)`) llama a `RouteFollower.attach(context)`. A partir de ahí sigue funcionando aunque la pantalla se apague, igual que `RecordingManager`.
+- **Posiciones:** usa `GpsTrackingManager.accurateLocationFlow`, las mismas posiciones de 25 m de error o menos que se graban.
+
+## Reglas del avance
+
+| Regla | Valor | Por qué |
+|---|---|---|
+| Entrar en la ruta | a menos de 30 m (`JOIN_METERS`) | Margen para el error del GPS. Se entra por el punto más cercano, y lo anterior se da por recorrido. |
+| Salirse de la ruta | a más de 50 m (`LEAVE_METERS`) | Para volver hay que acercarse a menos de 30 m. Con un solo límite, la línea parpadearía justo en él. |
+| Terminar | cuando faltan 20 m o menos (`FINISH_METERS`) | No hace falta pisar el último punto exacto. |
+| Avance | solo hacia delante | Un salto del GPS hacia atrás no devuelve la línea. |
+
+**Rutas circulares y de ida y vuelta.** El inicio y el final coinciden, o el camino pasa dos veces por el mismo sitio. Por eso no se busca el punto más cercano de toda la ruta, sino la primera zona cercana a partir de donde va el usuario, en orden de paso (`RouteGeo.firstWithin`). Así, al empezar una circular en el inicio, no se da por terminada.
+
+## Camino hasta la ruta
+
+- Si el usuario está a más de 40 m de la ruta, `RouteFollower` pide a la API el camino a pie desde su posición hasta el punto de entrada: `POST /api/v1/routes/preview` con el perfil `foot-hiking`, que admite senderos (ver `metodos_api.md` de ruteta-back, apartado 10).
+- Mientras llega la respuesta, o si no hay red o no hay camino, se dibuja una línea recta.
+- Para no gastar peticiones (la API admite 20 por minuto), solo se vuelve a pedir si la posición o el punto de entrada se mueven más de 40 m, y como mucho una vez cada 15 s.
+- Lo mismo se hace si el usuario se sale de la ruta: se le lleva al punto más cercano de lo que le queda.
+
+**Limitación:** el punto de entrada es el más cercano en línea recta, no por camino. Casi siempre coincide; con un barranco o una valla en medio podría no ser el mejor sitio para entrar.
+
+## En el mapa (`assets/site/script.js`)
+
+| Función | Qué dibuja |
+|---|---|
+| `updateRouteFollow(remaining, approach, color)` | La ruta, solo lo que falta (línea lila continua), y el camino hasta ella (discontinuo). No mueve la vista. |
+| `clearRouteFollow()` | Quita el camino hasta la ruta. |
+
+Durante el seguimiento, `MapScreen` no llama a `showRoute` (dibujaría la ruta entera y movería la vista); usa `updateRouteFollow`.
+
+## Cómo comprobarlo
+
+- **Tests:** `./gradlew :app:testDebugUnitTest --tests "cat.ruteta.phone.routes.follow.*"`. Prueban entrar por la mitad, que el avance no vuelva atrás, salirse y volver, terminar, y las rutas circulares.
+- **En el móvil:** marca una ruta, ponte a unos cientos de metros de ella y pulsa Grabar. Tiene que aparecer el camino discontinuo hasta la ruta. Al llegar desaparece, y la línea lila se acorta a medida que avanzas.
+- **Logcat:** filtra por `RUTETA_FOLLOW`. Sale cuándo empieza el seguimiento y si falla el cálculo del camino.
+- **Sin salir de casa:** en el emulador, *Extended controls → Location → Routes* reproduce un recorrido.
