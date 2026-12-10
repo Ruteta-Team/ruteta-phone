@@ -40,18 +40,58 @@ window.setWaypointSelectionEnabled = function(enabled) {
     waypointSelectionEnabled = Boolean(enabled);
 };
 
-// Función llamada desde Android con la ubicación GPS
-window.updateUserLocation = function(latitude, longitude, accuracy = 10, shouldFly = true) {
+// --- Dirección de avance (flecha del marcador) ---
+let lastHeading = null;        // grados desde el norte, en sentido horario
+let lastHeadingFrom = null;    // última posición usada para calcularla a mano
+
+// Rumbo en grados (0 = norte, 90 = este) de a hacia b, ambos [lat, lng].
+function bearingBetween(a, b) {
+    const toRad = Math.PI / 180;
+    const lat1 = a[0] * toRad, lat2 = b[0] * toRad;
+    const dLng = (b[1] - a[1]) * toRad;
+    const y = Math.sin(dLng) * Math.cos(lat2);
+    const x = Math.cos(lat1) * Math.sin(lat2) - Math.sin(lat1) * Math.cos(lat2) * Math.cos(dLng);
+    return (Math.atan2(y, x) / toRad + 360) % 360;
+}
+
+// Usa el rumbo del GPS si lo da; si no, lo calcula con el desplazamiento desde la última
+// posición, solo si se ha movido al menos 8 m (parado, el GPS da direcciones al azar).
+function updateHeading(latLng, bearing) {
+    if (bearing != null && !isNaN(bearing)) {
+        lastHeading = bearing;
+        lastHeadingFrom = latLng;
+    } else if (!lastHeadingFrom) {
+        lastHeadingFrom = latLng;
+    } else if (map.distance(lastHeadingFrom, latLng) >= 8) {
+        lastHeading = bearingBetween(lastHeadingFrom, latLng);
+        lastHeadingFrom = latLng;
+    }
+
+    const el = userMarker && userMarker.getElement();
+    const arrow = el && el.querySelector('.user-heading');
+    if (!arrow) return;
+    if (lastHeading == null) {
+        arrow.style.display = 'none';
+    } else {
+        arrow.style.display = 'block';
+        arrow.style.transform = 'rotate(' + lastHeading + 'deg)';
+    }
+}
+
+// Función llamada desde Android con la ubicación GPS.
+// bearing: dirección de avance en grados que da el GPS (null si no la sabe, p. ej. parado).
+window.updateUserLocation = function(latitude, longitude, accuracy = 10, shouldFly = true, bearing = null) {
     if (latitude == null || longitude == null) return;
 
     const latLng = [latitude, longitude];
 
     if (!userMarker) {
+        // Punto lila con una flecha alrededor que gira hacia donde va el usuario.
         const customIcon = L.divIcon({
             className: 'user-marker-container',
-            html: '<div style="width:24px;height:24px;border-radius:50%;background-color:#A22FFF;border:3px solid #FFFFFF;box-shadow:0 0 10px rgba(162,47,255,0.7);"></div>',
-            iconSize: [24, 24],
-            iconAnchor: [12, 12]
+            html: '<div class="user-location"><div class="user-heading"></div><div class="user-dot"></div></div>',
+            iconSize: [44, 44],
+            iconAnchor: [22, 22]
         });
         userMarker = L.marker(latLng, { icon: customIcon }).addTo(map)
             .bindPopup('<strong>Tu ubicación (GPS)</strong>');
@@ -63,6 +103,8 @@ window.updateUserLocation = function(latitude, longitude, accuracy = 10, shouldF
             map.panTo(latLng);
         }
     }
+
+    updateHeading(latLng, bearing);
 
     // Actualizar círculo de precisión
     if (accuracyCircle) {

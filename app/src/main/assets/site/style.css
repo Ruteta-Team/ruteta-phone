@@ -98,3 +98,44 @@ body.dark-theme .leaflet-control-attribution a {
     cursor: pointer;
 }
 
+
+/* Marcador del usuario: punto lila y flecha que gira hacia la dirección de avance */
+.user-location {
+    position: relative;
+    width: 44px;
+    height: 44px;
+}
+
+.user-dot {
+    position: absolute;
+    left: 10px;
+    top: 10px;
+    width: 24px;
+    height: 24px;
+    box-sizing: border-box;
+    border-radius: 50%;
+    background-color: #A22FFF;
+    border: 3px solid #FFFFFF;
+    box-shadow: 0 0 10px rgba(162, 47, 255, 0.7);
+}
+
+/* Ocupa todo el marcador y gira sobre su centro; la punta queda encima del punto */
+.user-heading {
+    display: none;
+    position: absolute;
+    inset: 0;
+    transform-origin: 50% 50%;
+    transition: transform 0.4s ease;
+}
+
+.user-heading::before {
+    content: '';
+    position: absolute;
+    left: 50%;
+    top: 0;
+    transform: translateX(-50%);
+    border-left: 8px solid transparent;
+    border-right: 8px solid transparent;
+    border-bottom: 13px solid #A22FFF;
+    filter: drop-shadow(0 0 2px #FFFFFF);
+}
