@@ -532,7 +532,17 @@ fun ProfileScreen(
 
     // Puntos de interés de una actividad, por encima del perfil
     openedActivity?.let { activity ->
-        ActivityPoisScreen(activity = activity, onBack = { openedActivity = null })
+        ActivityPoisScreen(
+            activity = activity,
+            onBack = { openedActivity = null },
+            // Tras renombrarla o borrarla se vuelve a pedir el listado, para que el perfil muestre
+            // lo mismo que la API.
+            onChanged = { activitiesViewModel?.loadActivities() },
+            onDeleted = {
+                openedActivity = null
+                activitiesViewModel?.loadActivities()
+            },
+        )
     }
     }
 
