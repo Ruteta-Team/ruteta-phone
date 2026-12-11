@@ -146,7 +146,14 @@ fun ActiveRecordingScreen(
                 // Métricas
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     LiveMetric(stringResource(R.string.metric_distance), Fmt.distanceKm(session.distanceMeters))
-                    LiveMetric(stringResource(R.string.metric_pace), Fmt.paceFor(session.distanceMeters, seconds))
+                    if (session.type == ActivityType.CYCLING) {
+                        LiveMetric(
+                            stringResource(R.string.metric_average_speed),
+                            Fmt.averageSpeedFor(session.distanceMeters, seconds),
+                        )
+                    } else {
+                        LiveMetric(stringResource(R.string.metric_pace), Fmt.paceFor(session.distanceMeters, seconds))
+                    }
                     LiveMetric(stringResource(R.string.metric_elevation), Fmt.elevation(session.elevationGain))
                 }
 

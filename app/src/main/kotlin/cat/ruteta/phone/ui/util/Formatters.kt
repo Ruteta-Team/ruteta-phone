@@ -62,6 +62,13 @@ object Fmt {
     fun paceFor(distanceMeters: Double, elapsedSeconds: Long): String =
         if (distanceMeters < 20.0) pace(Double.NaN) else pace(elapsedSeconds / (distanceMeters / 1000.0))
 
+    fun averageSpeedFor(distanceMeters: Double, elapsedSeconds: Long): String {
+        if (!distanceMeters.isFinite() || distanceMeters < 20.0 || elapsedSeconds <= 0) {
+            return "— km/h"
+        }
+        return String.format(es, "%.1f km/h", distanceMeters / elapsedSeconds * 3.6)
+    }
+
     fun elevation(meters: Double): String = String.format(es, "+%d m", meters.roundToInt())
 
     /** "10,4 km" -> 10.4 */
