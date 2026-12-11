@@ -17,8 +17,6 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
         if (session.tokenAcceso() == null) return Result.retry()
         val uploader = RemoteActivityUploader(
             ActivityNetworkClient.create(session),
-            temporaryHealthConsent = applicationContext.applicationInfo.flags and
-                android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0,
         )
         val queue = ActivitySyncQueue(RutetaRoomDb.get(applicationContext).activityDao(), uploader)
         return if (queue.uploadPending()) Result.retry() else Result.success()
@@ -27,7 +25,6 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
 
 internal class RemoteActivityUploader(
     private val api: cat.ruteta.phone.data.activities.ActivityApiService,
-    private val temporaryHealthConsent: Boolean = false,
 ) : ActivityUploader {
     override fun supports(source: cat.ruteta.phone.data.ActivitySource): Boolean = true
 
@@ -66,19 +63,6 @@ internal class RemoteActivityUploader(
                 )
             },
         )
-        // Temporary development bypass requested for testing watch uploads.
-        if (temporaryHealthConsent &&
-            activity.source == cat.ruteta.phone.data.ActivitySource.WEAR &&
-            heartRateSamples.isNotEmpty()
-        ) {
-            val consent = api.setHealthConsent(
-                cat.ruteta.phone.data.activities.HealthConsentRequest(otorgado = true),
-            )
-            consent.errorBody()?.close()
-            if (!consent.isSuccessful) {
-                return UploadResult.Retryable("Consentiment de salut HTTP ${consent.code()}")
-            }
-        }
         val response = api.uploadActivity(activity.id, request)
         val status = response.code()
         response.errorBody()?.close()
