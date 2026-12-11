@@ -1,0 +1,76 @@
+# Punts d'interès, fotos i perfil
+
+Aquest paquet connecta l'app amb els punts d'interès de les rutes i les activitats, les seves fotos i el perfil de l'usuari (nom complet i foto de perfil).
+
+El contracte vigent és `ruteta-docs/API-BACKEND.md`, apartats 10 i 11. El detall és a `ruteta-back/src/Ruteta.Api/Modulos/PuntosInteres/README.md` i `ruteta-back/src/Ruteta.Api/Modulos/Cuentas/README.md`.
+
+## Fitxers
+
+| Fitxer | Responsabilitat |
+| --- | --- |
+| `FotosModels.kt` | Models de la petició i de la resposta, amb els mateixos noms de camp que l'API. `PoiOwner` indica si un punt és d'una ruta o d'una activitat. |
+| `FotosApi.kt` | Endpoints Retrofit i clients HTTP: un amb el token de Ruteta i una memòria cau de disc de 50 MB, i un altre sense token per a les fotos de Google. |
+| `ErrorFotos.kt` | Converteix les respostes d'error i els errors de xarxa en `ErrorFotos`, amb el text que es mostra a l'usuari. El text depèn de l'estat i del `codigo` de l'API. |
+| `PreparadorFotos.kt` | Prepara una foto (de la càmera o de la galeria) abans de pujar-la. |
+| `FotosCamara.kt` | Fitxers temporals on l'aplicació de càmera desa les fotos fetes des de Ruteta. |
+| `CargadorFotos.kt` | Descarrega les fotos i les guarda a memòria. |
+| `PoiRepository.kt` | Llistar, crear i esborrar punts d'interès, i pujar i esborrar fotos. |
+| `ProfileRepository.kt` | Consultar el perfil, canviar el nom complet i pujar o treure la foto de perfil. |
+
+Components de la interfície:
+
+| Fitxer | Responsabilitat |
+| --- | --- |
+| `ui/components/FotoRuteta.kt` | Mostra una foto de Ruteta reduïda a la mida necessària. |
+| `ui/components/SelectorFoto.kt` | Full inferior per afegir una foto: «Fer una foto» amb la càmera o «Triar de la galeria». |
+| `ui/components/SeccionPuntosInteres.kt` | Secció de punts d'interès d'una ruta o d'una activitat: llista, punt nou, fotos, visor a pantalla completa i esborrat. |
+| `ui/screens/ActivityPoisScreen.kt` | Pantalla d'una activitat pujada amb els seus punts d'interès. |
+
+## On es veuen
+
+- **Ruta guardada** (`RouteDetailScreen`): la secció apareix sota la descripció. Només hi és a les rutes guardades a l'API, que tenen l'identificador local `remote_<id>`. Les rutes de mostra no poden tenir punts d'interès.
+- **Activitat** (`ProfileScreen`, pestanya d'activitats): en tocar una activitat s'obre `ActivityPoisScreen`.
+- **Perfil** (`ProfileScreen`):
+  - L'avatar mostra la foto de perfil. Si no n'hi ha o encara es carrega, es veuen les inicials.
+  - En tocar l'avatar s'obre el mateix full que als punts d'interès: fer una foto o triar-ne una de la galeria. Si l'usuari n'ha pujat una, també la pot treure.
+  - El menú de configuració permet editar el nom complet.
+
+## Punts d'interès
+
+- Un punt nou es desa a la **ubicació actual**, si l'app té el permís i el GPS respon en 10 segons. Si no, en una ruta es desa a l'inici de la ruta. En una activitat cal la ubicació, perquè el resum de l'activitat no porta el recorregut.
+- Cada punt porta un `clientId` UUID que es manté mentre el diàleg és obert. Si es repeteix la petició, l'API no duplica el punt.
+- Només l'autor d'un punt el pot esborrar i hi pot afegir fotos (`isMine`). La pantalla amaga aquestes accions en els punts dels altres.
+- Límits de l'API: 100 punts per ruta o activitat i 10 fotos per punt. A partir de 10 fotos, la pantalla ja no ofereix afegir-ne més.
+
+## Fotos
+
+- En afegir una foto, `SelectorFoto` obre un full inferior amb dues opcions. Cap de les dues demana permisos.
+  - **Fer una foto**: obre l'aplicació de càmera del mòbil (`TakePicture`). La càmera desa la foto en un fitxer temporal de la memòria cau de Ruteta, compartit amb el `FileProvider` del manifest (`res/xml/rutas_fotos.xml`). El fitxer s'esborra quan la foto ja està preparada. Els fitxers que queden d'una foto que no s'ha arribat a pujar s'esborren al cap d'una hora.
+  - **Triar de la galeria**: el selector de fotos del sistema (`PickVisualMedia`).
+- Si Android tanca l'app mentre es fa servir la càmera, en tornar la foto arriba igualment al punt d'interès: el punt i el fitxer es guarden en l'estat de la pantalla.
+- Abans de pujar-la, `PreparadorFotos`:
+  - gira la foto com s'ha de veure: `ImageDecoder` ja aplica l'orientació de l'EXIF;
+  - la redueix a 1920 píxels pel costat llarg;
+  - pinta sobre blanc les imatges amb transparència;
+  - la torna a comprimir en JPEG al 85 %. Si encara passa de 4,5 MB, baixa la qualitat fins que hi cap.
+
+  Cal fer-ho perquè l'API treu l'EXIF dels JPEG per privacitat (és on hi ha la ubicació GPS), i amb l'EXIF es perd l'orientació. A més, la pujada passa de diversos MB a pocs centenars de KB.
+- La foto es puja com a formulari `multipart/form-data`, amb els camps `file` i `clientId`.
+- **Les fotos no són públiques.** `CargadorFotos` les demana a l'API amb el token, amb el client autenticat. Les fotos de perfil de Google (adreces `https://`) es demanen amb un client sense token, perquè el token de Ruteta no surti mai cap a un altre lloc.
+- Cada foto es redueix en descodificar-la a la mida on es mostrarà: 300 píxels a les miniatures, 256 a l'avatar i 1920 al visor. Les fotos ja descarregades es guarden a memòria i al disc (l'API permet guardar-les un dia).
+
+## Foto de perfil
+
+`fotoPerfilUrl` ja porta la foto que s'ha de mostrar:
+
+- Si comença per `/`, és la que ha pujat l'usuari. Es demana a l'API amb el token, i l'adreça canvia amb cada foto nova.
+- Si comença per `https://`, és la del compte de Google.
+- Si és `null`, no hi ha foto.
+
+El perfil es consulta cada vegada que s'obre la pantalla. El nom i la foto es guarden a `SesionStore` perquè es vegin de seguida quan es torna a obrir l'app.
+
+## Pendent
+
+- Triar la posició d'un punt nou al mapa en lloc de fer servir la ubicació actual.
+- Mostrar els punts d'interès al mapa de la ruta i de la gravació.
+- Quan el nom canvia, la resta de l'app no l'actualitza fins que es torna a obrir l'app.

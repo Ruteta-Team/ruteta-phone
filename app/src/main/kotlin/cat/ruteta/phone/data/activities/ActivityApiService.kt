@@ -8,12 +8,17 @@ import retrofit2.Response
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
 import retrofit2.http.Body
+import retrofit2.http.DELETE
+import retrofit2.http.PATCH
 import retrofit2.http.GET
 import retrofit2.http.PUT
 import retrofit2.http.Path
 import java.util.concurrent.TimeUnit
 
 internal data class HealthConsentRequest(val otorgado: Boolean)
+
+/** Cuerpo de PATCH /api/v1/activities/{id}: el título nuevo (RX-02). */
+internal data class ActivityTitleRequest(val title: String)
 
 internal interface ActivityApiService {
     @PUT("api/v1/consentimientos/salud")
@@ -27,6 +32,17 @@ internal interface ActivityApiService {
         @Path("id") id: String,
         @Body activity: ActivityUploadRequest,
     ): Response<RemoteActivitySummary>
+
+    /** Cambia el título. Responde con el resumen ya cambiado. */
+    @PATCH("api/v1/activities/{id}")
+    suspend fun renameActivity(
+        @Path("id") id: String,
+        @Body request: ActivityTitleRequest,
+    ): Response<RemoteActivitySummary>
+
+    /** Borra la actividad con sus puntos, su pulso, sus puntos de interés y sus fotos. */
+    @DELETE("api/v1/activities/{id}")
+    suspend fun deleteActivity(@Path("id") id: String): Response<Unit>
 }
 
 internal object ActivityNetworkClient {

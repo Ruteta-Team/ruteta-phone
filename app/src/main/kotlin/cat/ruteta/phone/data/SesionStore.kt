@@ -24,6 +24,18 @@ class SesionStore(context: Context) {
         .putString("tokenRenovacion", sesion.tokenRenovacion)
         .apply()
 
+    /**
+     * Guarda los cambios del perfil hechos desde la app (nombre completo y foto de perfil), para
+     * que se vean al volver a abrirla aunque todavía no haya llegado la respuesta de la API.
+     */
+    fun actualizarPerfil(nombre: String, fotoPerfilUrl: String?) = prefs.edit()
+        .putString("nombre", nombre)
+        .putString("fotoPerfilUrl", fotoPerfilUrl)
+        .apply()
+
+    /** La última foto de perfil conocida (ver RemoteProfile.fotoPerfilUrl), o null. */
+    fun fotoPerfilUrl(): String? = prefs.getString("fotoPerfilUrl", null)
+
     fun perfil(): UserProfile? {
         val usuario = prefs.getString("usuario", null) ?: return null
         return UserProfile(prefs.getString("nombre", "").orEmpty(), usuario, prefs.getString("email", "").orEmpty())
