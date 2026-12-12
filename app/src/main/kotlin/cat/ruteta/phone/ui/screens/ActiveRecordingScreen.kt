@@ -20,11 +20,13 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -40,6 +42,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -74,6 +78,12 @@ fun ActiveRecordingScreen(
     var confirmFinish by remember { mutableStateOf(false) }
     // Actividad que se está grabando, para asociarle los waypoints.
     val activityId by ActivityRecorder.currentActivityId.collectAsStateWithLifecycle()
+    // La cámara sigue al usuario mientras graba. Si arrastra el mapa se deja de seguir y sale
+    // el botón de centrar para volver a activarlo.
+    var siguiendoUbicacion by remember { mutableStateOf(true) }
+    // Alto del panel inferior (dp), para que el usuario quede en el centro de la parte visible.
+    var altoPanelDp by remember { mutableStateOf(0) }
+    val densidad = LocalDensity.current
 
     val seconds = session.elapsedMs / 1000
     val panelBg = if (isDark) Color(0xFF141618) else LightCardBackground
@@ -89,7 +99,25 @@ fun ActiveRecordingScreen(
             enableWaypointSelection = false,
             showMarkedRoute = true,
             followMarkedRoute = true,
+            followUserLocation = siguiendoUbicacion,
+            followBottomInsetDp = altoPanelDp,
+            onUserMovedMap = { siguiendoUbicacion = false },
         )
+
+        // Botón de centrar: solo aparece cuando el usuario ha movido el mapa a mano.
+        if (!siguiendoUbicacion) {
+            SmallFloatingActionButton(
+                onClick = { siguiendoUbicacion = true },
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .padding(top = 76.dp, start = 16.dp),
+                containerColor = MaterialTheme.colorScheme.surface,
+                contentColor = MaterialTheme.colorScheme.primary,
+                shape = CircleShape,
+            ) {
+                Icon(Icons.Default.MyLocation, contentDescription = "Centrar en la meva ubicació")
+            }
+        }
 
         // 2. Cabecera flotante: tipo de actividad + estado del GPS
         Row(
@@ -124,7 +152,10 @@ fun ActiveRecordingScreen(
 
         // 3. Panel inferior con cronómetro, métricas y controles
         Surface(
-            modifier = Modifier.fillMaxWidth().align(Alignment.BottomCenter),
+            modifier = Modifier
+                .fillMaxWidth()
+                .align(Alignment.BottomCenter)
+                .onSizeChanged { altoPanelDp = with(densidad) { it.height.toDp().value.toInt() } },
             shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
             color = panelBg,
             border = BorderStroke(1.dp, panelBorder),
