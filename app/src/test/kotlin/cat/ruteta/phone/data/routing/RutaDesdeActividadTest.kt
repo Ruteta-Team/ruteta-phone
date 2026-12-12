@@ -78,7 +78,7 @@ class RutaDesdeActividadTest {
     }
 
     @Test
-    fun `por defecto es privada y del usuario, y el interruptor Publica la publica`() {
+    fun `por defecto es privada y del usuario, y el selector Visibilitat la publica`() {
         val privada = convertir()!!
         assertFalse(privada.peticion.isPublic)
         assertFalse(privada.ruta.isPublic)
