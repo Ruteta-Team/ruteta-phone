@@ -13,6 +13,7 @@ import java.net.UnknownHostException
 class RemoteRouteRepositoryTest {
 
     private open class FakeRouteApiService : RouteApiService {
+        override suspend fun visibility(id: Long, request: RouteVisibilityRequest): Response<RemoteSavedRoute> = error("Not used by routing tests")
         override suspend fun uploadRoute(request: RouteUploadRequest): Response<RemoteSavedRoute> = TODO()
         override suspend fun getRoutes(): Response<List<RemoteSavedRoute>> = TODO()
         override suspend fun getRoute(id: Long): Response<RemoteSavedRoute> = TODO()

@@ -223,6 +223,7 @@ fun RouteDetailScreen(
                 }
             }
 
+            cat.ruteta.phone.ui.components.RouteVisibilityControl(route.id)
             Spacer(Modifier.height(18.dp))
 
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
