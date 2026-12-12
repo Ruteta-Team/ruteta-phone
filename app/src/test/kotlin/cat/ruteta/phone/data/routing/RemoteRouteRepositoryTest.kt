@@ -17,6 +17,7 @@ class RemoteRouteRepositoryTest {
         override suspend fun getRoutes(): Response<List<RemoteSavedRoute>> = TODO()
         override suspend fun getRoute(id: Long): Response<RemoteSavedRoute> = TODO()
         override suspend fun updateRoute(id: Long, request: RouteVisibilityRequest): Response<RemoteSavedRoute> = TODO()
+        override suspend fun renameRoute(id: Long, request: RouteTitleRequest): Response<RemoteSavedRoute> = TODO()
         override suspend fun deleteRoute(id: Long): Response<okhttp3.ResponseBody> = TODO()
         override suspend fun getPublicRoutes(query: String?, latitude: Double?, longitude: Double?, sort: String?): Response<List<PublicRoute>> = TODO()
         override suspend fun previewRoute(request: RoutePreviewRequest): Response<RoutePreviewResponse> = TODO()

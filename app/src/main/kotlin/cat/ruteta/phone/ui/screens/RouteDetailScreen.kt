@@ -70,6 +70,7 @@ import cat.ruteta.phone.routes.generateElevationProfile
 import kotlinx.coroutines.launch
 import cat.ruteta.phone.routes.toDetail
 import cat.ruteta.phone.ui.components.RouteMapSnippet
+import cat.ruteta.phone.ui.components.MenuRuta
 import cat.ruteta.phone.ui.components.PortadaRuta
 import cat.ruteta.phone.data.fotos.Portadas
 import androidx.compose.runtime.collectAsState
@@ -118,14 +119,15 @@ fun RouteDetailScreen(
     }
 
     var currentIsPublic by remember(route.id, route.isPublic) { mutableStateOf(route.isPublic) }
-    var changingVisibility by remember(route.id) { mutableStateOf(false) }
+    // El nombre puede cambiar desde el menú ⋮ sin salir de la pantalla.
+    var currentTitle by remember(route.id, route.title) { mutableStateOf(route.title) }
 
     Column(
         modifier = modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background),
     ) {
-        // Vista previa del trazado con botón de volver y botón de eliminar
+        // Vista previa del trazado con botón de volver y menú ⋮ (solo rutas propias)
         Box(modifier = Modifier.fillMaxWidth().height(240.dp)) {
             // Portada: mapa con el trazado y, deslizando, la foto de portada si se ha elegido.
             PortadaRuta(
@@ -164,30 +166,16 @@ fun RouteDetailScreen(
                         .align(Alignment.TopEnd),
                     contentAlignment = Alignment.Center,
                 ) {
-                    IconButton(onClick = {
-                        scope.launch {
-                            try {
-                                SavedRouteRepository.create(context).deleteRoute(route.id)
-                            } catch (e: kotlinx.coroutines.CancellationException) {
-                                throw e
-                            } catch (_: Exception) {
-                                android.widget.Toast.makeText(context, "No s'ha pogut eliminar la ruta. Torna-ho a provar.", android.widget.Toast.LENGTH_SHORT).show()
-                                return@launch
-                            }
-                            if (isMarked) {
-                                RouteSelectionManager.clear(context)
-                            }
-                            android.widget.Toast.makeText(context, "Ruta eliminada", android.widget.Toast.LENGTH_SHORT).show()
-                            onBack()
-                        }
-                    }) {
-                        Icon(
-                            imageVector = Icons.Default.DeleteOutline,
-                            contentDescription = "Eliminar ruta",
-                            tint = Color.White,
-                            modifier = Modifier.size(22.dp),
-                        )
-                    }
+                    // Menú ⋮ de la ruta: publicar o hacerla privada, cambiar el nombre y borrarla.
+                    MenuRuta(
+                        routeId = route.id,
+                        title = currentTitle,
+                        isPublic = currentIsPublic,
+                        tint = Color.White,
+                        onRenamed = { currentTitle = it },
+                        onPublicChanged = { currentIsPublic = it },
+                        onDeleted = onBack,
+                    )
                 }
             }
         }
@@ -205,7 +193,7 @@ fun RouteDetailScreen(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = route.title,
+                    text = currentTitle,
                     fontWeight = FontWeight.Bold,
                     fontSize = 24.sp,
                     color = MaterialTheme.colorScheme.onBackground,
@@ -233,7 +221,7 @@ fun RouteDetailScreen(
 
             Spacer(Modifier.height(16.dp))
 
-            // Visibilidad y botón de publicar ruta
+            // Visibilidad (se cambia desde el menú ⋮)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -256,37 +244,6 @@ fun RouteDetailScreen(
                             fontSize = 12.sp,
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                         )
-                    }
-                }
-
-                if (route.isMine && PoiOwner.forRouteId(route.id) != null) {
-                    OutlinedButton(
-                        enabled = !changingVisibility,
-                        onClick = {
-                            scope.launch {
-                                changingVisibility = true
-                                val nueva = !currentIsPublic
-                                val mensaje = try {
-                                    SavedRouteRepository.create(context).setRoutePublicStatus(route.id, nueva)
-                                    currentIsPublic = nueva
-                                    if (nueva) "Ruta publicada correctament!" else "La ruta torna a ser privada."
-                                } catch (e: kotlinx.coroutines.CancellationException) {
-                                    throw e
-                                } catch (_: Exception) {
-                                    "No s'ha pogut canviar la visibilitat. Torna-ho a provar."
-                                } finally {
-                                    changingVisibility = false
-                                }
-                                android.widget.Toast.makeText(context, mensaje, android.widget.Toast.LENGTH_SHORT).show()
-                            }
-                        },
-                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                        shape = CircleShape,
-                        border = BorderStroke(1.dp, accent),
-                    ) {
-                        Icon(Icons.Default.Public, contentDescription = null, tint = accent, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text(if (currentIsPublic) "Fer privada" else "Publicar ruta", color = accent, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                     }
                 }
             }

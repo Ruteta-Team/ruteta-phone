@@ -113,6 +113,23 @@ class SavedRouteRepository(
         }
     }
 
+    /**
+     * Cambia el nombre de una ruta propia. Si está en el servidor («remote_<id>»), primero con
+     * PATCH /api/v1/routes/{id}; si solo está en el móvil, solo en Room. Devuelve el nombre guardado.
+     */
+    suspend fun renameRoute(id: String, title: String): String = withContext(Dispatchers.IO) {
+        val nombre = normalizarNombreRuta(title)
+        val owner = PoiOwner.forRouteId(id)
+        val guardado = if (owner != null) {
+            RouteNetworkClient.create(sesionStore)
+                .renameRoute(owner.remoteId, RouteTitleRequest(nombre)).requireRouteBody().title
+        } else {
+            nombre
+        }
+        dao.updateRouteTitle(id, guardado)
+        guardado
+    }
+
     suspend fun setRoutePublicStatus(id: String, isPublic: Boolean) = withContext(Dispatchers.IO) {
         val now = System.currentTimeMillis()
         val owner = PoiOwner.forRouteId(id)
@@ -162,4 +179,11 @@ class SavedRouteRepository(
             return SavedRouteRepository(db.savedRouteDao(), sesion)
         }
     }
+}
+
+/** Limpia el nombre de una ruta: sin espacios a los lados y como máximo 100 caracteres (límite de la API). */
+internal fun normalizarNombreRuta(title: String): String {
+    val nombre = title.trim().replace(Regex("\\s+"), " ").take(100).trim()
+    require(nombre.isNotEmpty()) { "El nom no pot estar buit" }
+    return nombre
 }
