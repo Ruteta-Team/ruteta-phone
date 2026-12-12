@@ -143,7 +143,19 @@ class RecordingSession(
         job?.cancel()
         val seconds = accumulatedMs / 1000
         val km = distanceMeters / 1000.0
-        val fastest = splitSeconds.minOrNull()?.coerceAtLeast(1)
+        val fullKmCount = splitSeconds.size
+        val coveredMeters = fullKmCount * 1000.0
+        val remainingMeters = distanceMeters - coveredMeters
+        val remainingSeconds = (seconds - splitSeconds.sum()).coerceAtLeast(0)
+
+        val splitPacesInSecPerKm = mutableListOf<Double>()
+        splitSeconds.forEach { s -> splitPacesInSecPerKm += s.toDouble() }
+        if (remainingMeters >= 1.0) {
+            val partialPace = remainingSeconds / (remainingMeters / 1000.0)
+            splitPacesInSecPerKm += partialPace
+        }
+
+        val fastest = splitPacesInSecPerKm.minOrNull()?.coerceAtLeast(1.0) ?: 1.0
         val kind = type.label
         val part = when {
             startedAt.hour < 12 -> "del matí"
@@ -163,8 +175,8 @@ class RecordingSession(
             pace = Fmt.paceFor(distanceMeters, seconds),
             elevation = Fmt.elevation(elevationGain),
             calories = estimateCalories(km, type),
-            splits = splitSeconds.mapIndexed { i, s ->
-                ActivitySplit(i + 1, Fmt.pace(s.toDouble()), (fastest!!.toFloat() / s.coerceAtLeast(1)))
+            splits = splitPacesInSecPerKm.mapIndexed { i, s ->
+                ActivitySplit(i + 1, Fmt.pace(s), (fastest / s.coerceAtLeast(1.0)).toFloat())
             },
             points = points.toList(),
         )
