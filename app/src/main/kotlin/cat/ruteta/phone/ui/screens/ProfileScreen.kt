@@ -585,6 +585,10 @@ fun ProfileScreen(
                     openedActivity = null
                     activitiesViewModel?.loadActivities()
                 },
+                onRepeat = {
+                    openedActivity = null
+                    onNavigateToRecord()
+                },
             )
         }
     }
@@ -941,6 +945,8 @@ fun ProfileActivitySummarySheet(
     isDark: Boolean = isSystemInDarkTheme(),
     onChanged: (RemoteActivitySummary) -> Unit = {},
     onDeleted: () -> Unit = {},
+    // Botón ▶: la actividad ya está marcada para seguirla; hay que abrir Grabar.
+    onRepeat: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val repo = remember(context) { cat.ruteta.phone.data.activities.ActivityEditRepository(context) }
@@ -999,10 +1005,46 @@ fun ProfileActivitySummarySheet(
         }
     }
 
+    // Volver a hacer la actividad en local: marca su recorrido como ruta a seguir y abre Grabar,
+    // igual que «Començar» en una ruta. No sube nada a Azure y no necesita red si la actividad
+    // se grabó en este móvil (puntos en Room).
+    fun repetir() = action {
+        val recorrido = try {
+            trackRepo.puntos(current.id)
+        } catch (e: ErrorFotos) {
+            // No está en este móvil y no hay red para descargar el recorrido.
+            if (e.codigo == "SIN_CONEXION") {
+                throw ErrorFotos(0, "SIN_CONEXION", "Aquesta activitat no està guardada en aquest mòbil i cal connexió per descarregar-ne el recorregut.")
+            }
+            throw e
+        }
+        val puntos = cat.ruteta.phone.data.activities.RecorridoActividad.puntosParaSeguir(recorrido)
+        if (puntos.size < 2) {
+            error = "Aquesta activitat no té recorregut per tornar-la a fer."
+            return@action
+        }
+        // Sin contexto: no se guarda en Room, así que no aparece en Perfil > Rutes.
+        cat.ruteta.phone.routes.RouteSelectionManager.select(
+            cat.ruteta.phone.routes.RouteDetail(
+                id = "activitat_${current.id}",
+                title = current.title,
+                distance = Fmt.distanceKm(current.distanceMeters.toDouble()),
+                elevation = Fmt.elevation(current.ascentMeters.toDouble()),
+                duration = Fmt.duration(current.activeDurationSeconds),
+                difficulty = "Moderada",
+                description = "",
+                points = puntos,
+                elevationProfile = emptyList(),
+            ),
+        )
+        onRepeat()
+    }
+
     ActivitySummarySheet(
         summary = summary,
         onDismiss = onDismiss,
         isDark = isDark,
+        distanceAction = { RepetirActividadButton(onClick = { repetir() }, enabled = !busy) },
         headerActions = {
             Box {
                 IconButton(onClick = { showMenu = true }, enabled = !busy) {
