@@ -31,6 +31,7 @@ import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Terrain
 import androidx.compose.material.icons.filled.Timer
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -90,6 +91,8 @@ fun ActivitySummarySheet(
     isDark: Boolean = isSystemInDarkTheme(),
     headerActions: (@Composable () -> Unit)? = null,
     extraContentAboveSplits: (@Composable () -> Unit)? = null,
+    // Acción a la derecha de la distancia (p. ej. el botón ▶ para volver a hacer la actividad).
+    distanceAction: (@Composable () -> Unit)? = null,
 ) {
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -101,6 +104,7 @@ fun ActivitySummarySheet(
             isDark = isDark,
             headerActions = headerActions,
             extraContentAboveSplits = extraContentAboveSplits,
+            distanceAction = distanceAction,
             modifier = Modifier
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp)
@@ -117,6 +121,7 @@ fun ActivitySummaryContent(
     modifier: Modifier = Modifier,
     headerActions: (@Composable () -> Unit)? = null,
     extraContentAboveSplits: (@Composable () -> Unit)? = null,
+    distanceAction: (@Composable () -> Unit)? = null,
 ) {
     val pillBg = if (isDark) DarkPurplePrimary else PurpleDarkPill
     val routeColor = if (isDark) MapRouteDark else MapRouteLight
@@ -168,18 +173,25 @@ fun ActivitySummaryContent(
 
         Spacer(Modifier.height(20.dp))
 
-        // Distancia destacada
-        Text(
-            text = stringResource(R.string.metric_distance),
-            fontSize = 13.sp,
-            color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f),
-        )
-        Text(
-            text = summary.distance,
-            fontWeight = FontWeight.Bold,
-            fontSize = 40.sp,
-            color = MaterialTheme.colorScheme.onBackground,
-        )
+        // Distancia destacada y, a su derecha, la acción opcional (botón ▶)
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = stringResource(R.string.metric_distance),
+                    fontSize = 13.sp,
+                    color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f),
+                )
+                Text(
+                    text = summary.distance,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 40.sp,
+                    color = MaterialTheme.colorScheme.onBackground,
+                )
+            }
+            if (distanceAction != null) {
+                distanceAction()
+            }
+        }
 
         Spacer(Modifier.height(16.dp))
 
@@ -565,3 +577,31 @@ private fun HeartStatItem(
     }
 }
 
+
+/**
+ * Botón circular para volver a hacer una actividad: círculo lila con el ▶ en oscuro, el mismo
+ * en el tema claro y en el oscuro. Va a la derecha de la distancia en el resumen.
+ */
+@Composable
+fun RepetirActividadButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+) {
+    androidx.compose.material3.FilledIconButton(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = modifier.size(52.dp),
+        shape = CircleShape,
+        colors = androidx.compose.material3.IconButtonDefaults.filledIconButtonColors(
+            containerColor = cat.ruteta.phone.ui.theme.DarkPurplePrimary,
+            contentColor = cat.ruteta.phone.ui.theme.DarkBackground,
+        ),
+    ) {
+        Icon(
+            imageVector = Icons.Rounded.PlayArrow,
+            contentDescription = "Tornar a fer-la",
+            modifier = Modifier.size(32.dp),
+        )
+    }
+}
