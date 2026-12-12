@@ -34,10 +34,6 @@ class RouteViewModel(
     private val _profile = MutableStateFlow(RoutingProfile.FOOT_WALKING)
     val profile: StateFlow<RoutingProfile> = _profile.asStateFlow()
 
-    // Opción de ruta de ida y vuelta
-    private val _roundTrip = MutableStateFlow(false)
-    val roundTrip: StateFlow<Boolean> = _roundTrip.asStateFlow()
-
     // Métricas normalizadas devueltas por POST /api/routes/preview
     private val _metrics = MutableStateFlow<RouteMetrics?>(null)
     val metrics: StateFlow<RouteMetrics?> = _metrics.asStateFlow()
@@ -96,20 +92,6 @@ class RouteViewModel(
         }
     }
 
-    // Activar o desactivar ida y vuelta (roundTrip)
-    fun setRoundTrip(enabled: Boolean) {
-        if (_roundTrip.value == enabled) return
-        _roundTrip.value = enabled
-        _errorMessage.value = null
-        if (_waypoints.value.size >= 2) {
-            schedulePreviewCalculation(debounceMs = 0L)
-        }
-    }
-
-    fun toggleRoundTrip() {
-        setRoundTrip(!_roundTrip.value)
-    }
-
     fun clearError() {
         _errorMessage.value = null
     }
@@ -154,7 +136,7 @@ class RouteViewModel(
             val request = RoutePreviewRequest(
                 profile = _profile.value.apiValue,
                 waypoints = currentWaypoints.map { WaypointDto(it.latitude, it.longitude) },
-                roundTrip = _roundTrip.value,
+                roundTrip = false, // La app ya no ofrece rutas circulares.
             )
 
             repository.previewRoute(request)

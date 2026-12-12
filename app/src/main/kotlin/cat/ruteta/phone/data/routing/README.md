@@ -27,7 +27,7 @@ El client utilitza el token de `SesionStore` i l'interceptor i autenticador `Aut
 
 ## Pujada des del mapa
 
-Quan es guarda una ruta planificada, `MapScreen` construeix una entitat amb els punts de pas, el GeoJSON i les mètriques originals de la previsualització. Envia també el perfil i el valor de `roundTrip`.
+Quan es guarda una ruta planificada, `MapScreen` construeix una entitat amb els punts de pas, el GeoJSON i les mètriques originals de la previsualització. Envia també el perfil. El camp `roundTrip` s'envia sempre a `false`, perquè l'app ja no ofereix rutes circulars (el xip «Ruta circular» s'ha tret del mapa).
 
 `SavedRouteRepository.uploadRoute()` envia la petició i desa el detall retornat pel servidor a Room. El mapa confirma el guardat després de completar aquests passos. Actualment aquesta acció necessita connexió i una pujada correcta.
 
