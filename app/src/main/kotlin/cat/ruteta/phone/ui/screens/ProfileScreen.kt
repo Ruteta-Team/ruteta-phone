@@ -1223,19 +1223,16 @@ fun ProfileActivitySummarySheet(
                         }
                     }
                     Spacer(Modifier.height(8.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column(Modifier.weight(1f)) {
-                            Text("Pública", fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                            Text(
-                                if (publica) "Tothom la podrà veure i fer." else "Només la veuràs tu.",
-                                fontSize = 12.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    // Visibilitat: selector Pública / Privada, igual que Tipus y Dificultat. Privada por defecto.
+                    Text("Visibilitat", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(true to "Pública", false to "Privada").forEach { (valor, texto) ->
+                            androidx.compose.material3.FilterChip(
+                                selected = publica == valor,
+                                onClick = { publica = valor },
+                                label = { Text(texto) },
                             )
                         }
-                        androidx.compose.material3.Switch(checked = publica, onCheckedChange = { publica = it })
                     }
                 }
             },
