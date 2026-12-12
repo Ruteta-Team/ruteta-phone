@@ -118,7 +118,13 @@ abstract class RutetaRoomDb : RoomDatabase() {
                     context.applicationContext,
                     RutetaRoomDb::class.java,
                     "ruteta_room.db"
-                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4).build().also { instance = it }
+                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+                    // Si se instala encima una versión más antigua de la app (por ejemplo, al
+                    // cambiar a una rama sin la tabla de waypoints), Room no sabe bajar de versión
+                    // y la app se cerraría. Así borra la base local y la vuelve a crear: solo se
+                    // pierde lo que aún no se había subido al servidor.
+                    .fallbackToDestructiveMigrationOnDowngrade(dropAllTables = true)
+                    .build().also { instance = it }
             }
     }
 }

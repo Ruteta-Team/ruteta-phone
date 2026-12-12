@@ -39,15 +39,26 @@ object Portadas {
         return _urls.asStateFlow()
     }
 
-    /** URL de la portada de una ruta o actividad, o null si no tiene. */
-    fun url(owner: PoiOwner): String? = _urls.value[clave(owner)]
+    /**
+     * Valor guardado cuando el usuario ha quitado la portada a propósito. Así se distingue de
+     * «todavía no se ha elegido ninguna», en que se pone sola la primera foto de los waypoints.
+     */
+    const val SIN_PORTADA = ""
 
-    /** Guarda (o quita, con url = null) la portada en el móvil. */
+    /** URL de la portada de owner dentro de un mapa de observe(), o null si no tiene. */
+    fun urlEn(mapa: Map<String, String>, owner: PoiOwner): String? =
+        mapa[clave(owner)]?.takeIf { it.isNotBlank() }
+
+    /** true si ya se ha decidido algo (una foto o ninguna) para owner. */
+    fun decidida(mapa: Map<String, String>, owner: PoiOwner): Boolean = mapa.containsKey(clave(owner))
+
+    /** Guarda la portada en el móvil. url = null significa que el usuario la ha quitado. */
     fun guardarLocal(context: Context, owner: PoiOwner, url: String?) {
         init(context)
         val clave = clave(owner)
-        prefs?.edit()?.apply { if (url == null) remove(clave) else putString(clave, url) }?.apply()
-        _urls.update { if (url == null) it - clave else it + (clave to url) }
+        val valor = url ?: SIN_PORTADA
+        prefs?.edit()?.putString(clave, valor)?.apply()
+        _urls.update { it + (clave to valor) }
     }
 
     /**
@@ -107,5 +118,29 @@ class PortadaRepository(private val context: Context) {
             Log.w("RUTETA_PORTADA", "El servidor no ha desat la portada (${e.estado} ${e.codigo})")
             false
         }
+    }
+
+    /**
+     * Si todavía no se ha decidido la portada de owner, pone la primera foto de sus waypoints
+     * (solo en el móvil). Así una ruta con fotos ya enseña portada sin que nadie elija nada.
+     * Cada ruta o actividad se comprueba una vez por sesión, para no pedir sus puntos de interés
+     * cada vez que se pinta la tarjeta.
+     */
+    suspend fun portadaPorDefecto(owner: PoiOwner) {
+        if (Portadas.decidida(Portadas.observe(context).value, owner)) return
+        val clave = Portadas.clave(owner)
+        if (!comprobadas.add(clave)) return
+        try {
+            val foto = PoiRepository(context).list(owner).flatMap { it.photos.orEmpty() }.firstOrNull() ?: return
+            Portadas.guardarLocal(context, owner, foto.url)
+        } catch (e: ErrorFotos) {
+            // Sin conexión, por ejemplo: se volverá a probar la próxima vez que se abra la app.
+            comprobadas.remove(clave)
+        }
+    }
+
+    private companion object {
+        /** Rutas y actividades cuya portada por defecto ya se ha buscado en esta sesión. */
+        val comprobadas: MutableSet<String> = java.util.Collections.synchronizedSet(mutableSetOf())
     }
 }
