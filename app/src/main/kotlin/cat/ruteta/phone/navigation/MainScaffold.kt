@@ -76,7 +76,7 @@ import kotlinx.coroutines.launch
 sealed class BottomBarScreen(val route: String, val title: String, val icon: ImageVector) {
     object Feed : BottomBarScreen("feed", "Inici", Icons.Default.Timeline)
     object Mapas : BottomBarScreen("mapas", "Mapa", Icons.Default.LocationOn)
-    object Grabar : BottomBarScreen("grabar", "Activitat nova", Icons.Default.RadioButtonChecked)
+    object Grabar : BottomBarScreen("grabar", "Activitat", Icons.Default.RadioButtonChecked)
     object Buscar : BottomBarScreen("buscar", "Biblioteca", Icons.Default.Search)
     object Perfil : BottomBarScreen("profile", "Perfil", Icons.Default.Person)
 }
