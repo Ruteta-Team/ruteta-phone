@@ -2,9 +2,11 @@ package cat.ruteta.phone.navigation
 
 import android.Manifest
 import android.os.Build
+import android.content.Context
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -51,8 +53,11 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import cat.ruteta.phone.auth.AuthEvent
 import cat.ruteta.phone.auth.AuthViewModel
+import cat.ruteta.phone.data.RutetaApi
+import cat.ruteta.phone.data.SesionStore
 import cat.ruteta.phone.record.RecordingManager
 import cat.ruteta.phone.recording.ActivityRecorder
+import cat.ruteta.phone.ui.components.HealthConsentDialog
 import cat.ruteta.phone.ui.screens.FeedScreen
 import cat.ruteta.phone.ui.screens.MapScreen
 import cat.ruteta.phone.ui.screens.ProfileScreen
@@ -64,6 +69,7 @@ import cat.ruteta.phone.ui.theme.DarkNavBarBackground
 import cat.ruteta.phone.ui.theme.DarkPurplePrimary
 import cat.ruteta.phone.ui.theme.LightNavBarBackground
 import cat.ruteta.phone.ui.theme.PurplePrimary
+import kotlinx.coroutines.launch
 
 sealed class BottomBarScreen(val route: String, val title: String, val icon: ImageVector) {
     object Feed : BottomBarScreen("feed", "Inici", Icons.Default.Timeline)
@@ -89,6 +95,61 @@ fun MainScaffold(authViewModel: AuthViewModel = viewModel()) {
         value = if (authViewModel.restoreSession()) BottomBarScreen.Feed.route else "welcome"
     }
     val snackbarHostState = remember { SnackbarHostState() }
+    val consentPrefs = remember { context.getSharedPreferences("ruteta_consent", Context.MODE_PRIVATE) }
+    var showHealthConsent by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+
+    LaunchedEffect(currentUser?.handle) {
+        val userKey = currentUser?.handle ?: return@LaunchedEffect
+        val askedKey = "health_consent_asked_$userKey"
+        if (!consentPrefs.getBoolean(askedKey, false)) {
+            val token = SesionStore(context).tokenAcceso()
+            if (token != null) {
+                when (val res = RutetaApi().obtenerConsentimientoSalud(token)) {
+                    is RutetaApi.Resultado.Correcto -> {
+                        if (res.valor) {
+                            consentPrefs.edit().putBoolean(askedKey, true).apply()
+                        } else {
+                            showHealthConsent = true
+                        }
+                    }
+                    is RutetaApi.Resultado.Error -> {
+                        showHealthConsent = true
+                    }
+                }
+            }
+        }
+    }
+
+    if (showHealthConsent) {
+        val userKey = currentUser?.handle
+        HealthConsentDialog(
+            onAccept = {
+                showHealthConsent = false
+                if (userKey != null) {
+                    consentPrefs.edit().putBoolean("health_consent_asked_$userKey", true).apply()
+                }
+                scope.launch {
+                    val token = SesionStore(context).tokenAcceso()
+                    if (token != null) {
+                        RutetaApi().actualizarConsentimientoSalud(token, otorgado = true)
+                    }
+                }
+            },
+            onDecline = {
+                showHealthConsent = false
+                if (userKey != null) {
+                    consentPrefs.edit().putBoolean("health_consent_asked_$userKey", true).apply()
+                }
+                scope.launch {
+                    val token = SesionStore(context).tokenAcceso()
+                    if (token != null) {
+                        RutetaApi().actualizarConsentimientoSalud(token, otorgado = false)
+                    }
+                }
+            },
+        )
+    }
 
     LaunchedEffect(uiState.error) {
         uiState.error?.let { message ->

@@ -29,5 +29,5 @@ internal data class ActivityUploadPoint(
 internal fun ActivityType.toUploadApiValue(): String = when (this) {
     ActivityType.RUNNING -> "RUNNING"
     ActivityType.WALKING -> "WALKING"
-    //ActivityType.CYCLING -> "CYCLING"
+    ActivityType.CYCLING -> "CYCLING"
 }

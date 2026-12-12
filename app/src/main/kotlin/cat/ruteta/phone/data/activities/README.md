@@ -41,7 +41,7 @@ Quan el backend normalitzi els noms, cal actualitzar aquesta funció. La lectura
 
 ### Consentiment de salut temporal
 
-En compilacions depurables, abans de pujar una activitat del rellotge amb pols, el worker envia `PUT /api/v1/consentimientos/salud` amb `otorgado = true`. Si aquesta petició falla, la pujada queda pendent per reintentar-la. Aquest comportament és un bypass temporal per a les proves.
+El worker no concedeix automàticament el consentiment abans de pujar una activitat del rellotge amb pols. L'estat del consentiment es gestiona des del diàleg inicial i els ajustos del perfil; l'API decideix com tractar les mostres segons aquest estat.
 
 El backend només desa el pols amb consentiment de salut. Atorgar-lo després d'una pujada no recupera les mostres que el servidor ja havia omès. Repetir el PUT de l'activitat amb el mateix UUID tampoc modifica el registre existent.
 

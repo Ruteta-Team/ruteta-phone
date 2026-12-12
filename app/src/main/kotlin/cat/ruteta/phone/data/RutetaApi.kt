@@ -61,6 +61,16 @@ class RutetaApi(private val direccion: String = "https://app-rutetapp-api-prd.az
         post("/api/v1/cuentas/cerrar-sesion", JSONObject().put("tokenRenovacion", tokenRenovacion)) { }
     }
 
+    suspend fun obtenerConsentimientoSalud(tokenAcceso: String): Resultado<Boolean> =
+        get("/api/v1/consentimientos", tokenAcceso) { json ->
+            json.getJSONObject("salud").getBoolean("otorgado")
+        }
+
+    suspend fun actualizarConsentimientoSalud(tokenAcceso: String, otorgado: Boolean): Resultado<Boolean> =
+        put("/api/v1/consentimientos/salud", tokenAcceso, JSONObject().put("otorgado", otorgado)) { json ->
+            json.getJSONObject("salud").getBoolean("otorgado")
+        }
+
     private fun sesion(json: JSONObject) =
         Sesion(json.getString("tokenAcceso"), json.getString("caducaEn"), json.getString("tokenRenovacion"))
 
@@ -99,4 +109,79 @@ class RutetaApi(private val direccion: String = "https://app-rutetapp-api-prd.az
                 Resultado.Error(0, "RESPUESTA_NO_VALIDA", "Ruteta ha respondido algo inesperado. Inténtalo de nuevo.")
             }
         }
+
+    private suspend fun <T> get(ruta: String, tokenAcceso: String, leer: (JSONObject) -> T): Resultado<T> =
+        withContext(Dispatchers.IO) {
+            try {
+                val conexion = (URL(direccion + ruta).openConnection() as HttpURLConnection).apply {
+                    requestMethod = "GET"
+                    connectTimeout = 15_000
+                    readTimeout = 90_000
+                    setRequestProperty("Accept", "application/json")
+                    setRequestProperty("Authorization", "Bearer $tokenAcceso")
+                }
+                try {
+                    val estado = conexion.responseCode
+                    val texto = (if (estado in 200..299) conexion.inputStream else conexion.errorStream)
+                        ?.bufferedReader()?.use { it.readText() }.orEmpty()
+                    val json = if (texto.isBlank()) JSONObject() else JSONObject(texto)
+                    if (estado in 200..299) {
+                        Resultado.Correcto(leer(json))
+                    } else {
+                        Resultado.Error(
+                            estado,
+                            json.optString("codigo").ifBlank { null },
+                            json.optString("title").ifBlank { "Error $estado" },
+                        )
+                    }
+                } finally {
+                    conexion.disconnect()
+                }
+            } catch (e: IOException) {
+                Resultado.Error(0, "SIN_CONEXION", "No se ha podido conectar con Ruteta. Revisa la conexión.")
+            } catch (e: JSONException) {
+                Resultado.Error(0, "RESPUESTA_NO_VALIDA", "Ruteta ha respondido algo inesperado. Inténtalo de nuevo.")
+            }
+        }
+
+    private suspend fun <T> put(
+        ruta: String,
+        tokenAcceso: String,
+        cuerpo: JSONObject,
+        leer: (JSONObject) -> T,
+    ): Resultado<T> = withContext(Dispatchers.IO) {
+        try {
+            val conexion = (URL(direccion + ruta).openConnection() as HttpURLConnection).apply {
+                requestMethod = "PUT"
+                doOutput = true
+                connectTimeout = 15_000
+                readTimeout = 90_000
+                setRequestProperty("Content-Type", "application/json")
+                setRequestProperty("Accept", "application/json")
+                setRequestProperty("Authorization", "Bearer $tokenAcceso")
+            }
+            try {
+                conexion.outputStream.use { it.write(cuerpo.toString().toByteArray()) }
+                val estado = conexion.responseCode
+                val texto = (if (estado in 200..299) conexion.inputStream else conexion.errorStream)
+                    ?.bufferedReader()?.use { it.readText() }.orEmpty()
+                val json = if (texto.isBlank()) JSONObject() else JSONObject(texto)
+                if (estado in 200..299) {
+                    Resultado.Correcto(leer(json))
+                } else {
+                    Resultado.Error(
+                        estado,
+                        json.optString("codigo").ifBlank { null },
+                        json.optString("title").ifBlank { "Error $estado" },
+                    )
+                }
+            } finally {
+                conexion.disconnect()
+            }
+        } catch (e: IOException) {
+            Resultado.Error(0, "SIN_CONEXION", "No se ha podido conectar con Ruteta. Revisa la conexión.")
+        } catch (e: JSONException) {
+            Resultado.Error(0, "RESPUESTA_NO_VALIDA", "Ruteta ha respondido algo inesperado. Inténtalo de nuevo.")
+        }
+    }
 }
