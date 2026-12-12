@@ -1,6 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- Carpeta que el proveedor de fotos comparte con la app de cámara: solo la de las fotos
-     temporales, dentro de la caché de Ruteta (no entra en las copias de seguridad). -->
-<paths>
-    <cache-path name="fotos_camara" path="fotos_camara/" />
-</paths>
