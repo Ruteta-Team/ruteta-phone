@@ -25,9 +25,9 @@ class SavedRouteRepository(
     private val sesionStore: SesionStore,
 ) {
     /** Uploads a local route with a stable clientId, then caches the server detail. */
-    suspend fun uploadRoute(route: SavedRouteEntity, roundTrip: Boolean = false): SavedRouteEntity {
+    suspend fun uploadRoute(route: SavedRouteEntity, roundTrip: Boolean = false, isPublic: Boolean = false): SavedRouteEntity {
         val remote = RouteNetworkClient.create(sesionStore)
-            .uploadRoute(route.uploadRequest(roundTrip)).requireRouteBody().toSavedEntity()
+            .uploadRoute(route.uploadRequest(roundTrip).copy(isPublic = isPublic)).requireRouteBody().toSavedEntity()
         saveRoute(remote)
         return remote
     }

@@ -147,6 +147,7 @@ fun MapScreen(
     var isSavedLocally by remember { mutableStateOf(false) }
     var showSaveDialog by remember { mutableStateOf(false) }
     var customRouteTitle by remember { mutableStateOf("") }
+    var publicRoute by remember { mutableStateOf(false) }
 
     LaunchedEffect(waypoints, profile) {
         isSavedLocally = false
@@ -199,7 +200,7 @@ fun MapScreen(
                         geoJsonGeometry = currentGeoJson,
                         waypointsJson = com.google.gson.Gson().toJson(waypointsList)
                     )
-                    repo.uploadRoute(entity)
+                    repo.uploadRoute(entity, isPublic = publicRoute)
                     
                     isSavedLocally = true
                     android.widget.Toast.makeText(context, "Ruta guardada al compte i disponible al telèfon.", android.widget.Toast.LENGTH_LONG).show()
@@ -215,6 +216,7 @@ fun MapScreen(
 
     val triggerSave: () -> Unit = {
         customRouteTitle = "Ruta ${if (profile == RoutingProfile.FOOT_HIKING) "Senderismo" else "A pie"} (${waypoints.size} pts)"
+        publicRoute = false
         showSaveDialog = true
     }
 
@@ -599,6 +601,10 @@ fun MapScreen(
                 title = { Text("Guardar ruta al telèfon") },
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("Ruta pública", modifier = Modifier.weight(1f))
+                            androidx.compose.material3.Switch(checked = publicRoute, onCheckedChange = { publicRoute = it })
+                        }
                         Text("Introdueix un nom per identificar la ruta:")
                         androidx.compose.material3.OutlinedTextField(
                             value = customRouteTitle,

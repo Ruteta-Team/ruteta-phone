@@ -779,6 +779,7 @@ fun UserRouteCard(
     route: UserRouteItem,
     isDark: Boolean,
     onClick: () -> Unit = {},
+    coverPhotoUrl: String? = null,
 ) {
     val cardBg = if (isDark) DarkCardBackground else LightCardBackground
     val cardBorder = if (isDark) DarkCardBorder else LightCardBorder
@@ -787,7 +788,7 @@ fun UserRouteCard(
     // Foto de portada de la ruta (solo las rutas guardadas en la API, «remote_<id>», pueden tener).
     val portadas by Portadas.observe(LocalContext.current).collectAsState()
     val owner = remember(route.id) { PoiOwner.forRouteId(route.id) }
-    val urlPortada = owner?.let { Portadas.urlEn(portadas, it) }
+    val urlPortada = coverPhotoUrl ?: owner?.let { Portadas.urlEn(portadas, it) }
 
     Card(
         onClick = onClick,

@@ -145,128 +145,7 @@ fun SearchScreen(
     isDark: Boolean = isSystemInDarkTheme(),
     onNavigateToRecord: () -> Unit = {},
 ) {
-    val context = LocalContext.current
-    val savedRepo = remember(context) { SavedRouteRepository.create(context) }
-    val savedRouteDetails by savedRepo.observeAllRouteDetails().collectAsStateWithLifecycle(initialValue = emptyList())
-
-    var searchQuery by remember { mutableStateOf("") }
-    var selectedTab by remember { mutableStateOf(SearchTabType.RUTAS) }
-    var openedRoute by remember { mutableStateOf<UserRouteItem?>(null) }
-
-    val filteredUsers = remember(searchQuery) {
-        if (searchQuery.isBlank()) sampleUsers
-        else sampleUsers.filter {
-            it.name.contains(searchQuery, ignoreCase = true) ||
-                    it.username.contains(searchQuery, ignoreCase = true)
-        }
-    }
-
-    val savedRouteItems = remember(savedRouteDetails) {
-        savedRouteDetails.map { detail ->
-            UserRouteItem(
-                id = detail.id,
-                title = "${detail.title} (Guardada)",
-                distance = detail.distance,
-                elevation = detail.elevation,
-                duration = detail.duration,
-                difficulty = detail.difficulty,
-                points = detail.points
-            )
-        }
-    }
-
-    val allRoutes = remember(savedRouteItems) {
-        savedRouteItems + sampleRoutes
-    }
-
-    val detailMap = remember(savedRouteDetails) {
-        savedRouteDetails.associateBy { it.id }
-    }
-
-    val filteredRoutes = remember(searchQuery, allRoutes) {
-        if (searchQuery.isBlank()) allRoutes
-        else allRoutes.filter {
-            it.title.contains(searchQuery, ignoreCase = true)
-        }
-    }
-
-    Box(modifier = modifier.fillMaxSize()) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-            .padding(horizontal = 20.dp, vertical = 16.dp),
-    ) {
-        // Cabecera Buscar
-        Text(
-            text = "comunitat.",
-            fontSize = 32.sp,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onBackground,
-        )
-
-        Spacer(modifier = Modifier.height(16.dp))
-
-        // Campo de búsqueda estilo buscador moderno
-        SearchBarInput(
-            query = searchQuery,
-            onQueryChange = { searchQuery = it },
-            isDark = isDark,
-        )
-
-        Spacer(modifier = Modifier.height(16.dp))
-
-        // Selector de Pestañas (Rutas / Usuarios)
-        SearchTabsSegment(
-            selectedTab = selectedTab,
-            onTabSelected = { selectedTab = it },
-            isDark = isDark,
-        )
-
-        Spacer(modifier = Modifier.height(16.dp))
-
-        // Lista de resultados filtrados
-        LazyColumn(
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            if (selectedTab == SearchTabType.USUARIOS) {
-                if (filteredUsers.isEmpty()) {
-                    item {
-                        EmptySearchPlaceholder(text = "No s'han trobat els usuaris cercats.")
-                    }
-                } else {
-                    items(filteredUsers, key = { it.id }) { user ->
-                        UserSearchCard(user = user, isDark = isDark)
-                    }
-                }
-            } else {
-                if (filteredRoutes.isEmpty()) {
-                    item {
-                        EmptySearchPlaceholder(text = "No s'han trobat rutes.")
-                    }
-                } else {
-                    items(filteredRoutes, key = { it.id }) { route ->
-                        UserRouteCard(route = route, isDark = isDark, onClick = { openedRoute = route })
-                    }
-                }
-            }
-        }
-    }
-
-    // Pantalla de ruta por encima de la búsqueda
-    openedRoute?.let { route ->
-        val detail = detailMap[route.id] ?: route.toDetail()
-        RouteDetailScreen(
-            route = detail,
-            onBack = { openedRoute = null },
-            onNavigateToRecord = {
-                openedRoute = null
-                onNavigateToRecord()
-            },
-            isDark = isDark,
-        )
-    }
-    }
+    CommunitySearchScreen(modifier, isDark, onNavigateToRecord)
 }
 
 @Composable
@@ -284,7 +163,7 @@ fun SearchBarInput(
         modifier = Modifier.fillMaxWidth(),
         placeholder = {
             Text(
-                text = "Cerca usuaris o rutes...",
+                text = "Cerca llocs o rutes...",
                 color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.5f),
                 fontSize = 15.sp,
             )

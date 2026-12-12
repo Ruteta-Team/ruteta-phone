@@ -359,32 +359,6 @@ fun FinishedActivityScreen(
     }
 }
 
-@Preview(name = "Resumen · claro", showBackground = true)
-@Composable
-fun ActivitySummaryContentLightPreview() {
-    RutetaTheme(darkTheme = false) {
-        ActivitySummaryContent(
-            summary = sampleFeedPosts.first().toSummary(),
-            isDark = false,
-            modifier = Modifier.padding(20.dp),
-        )
-    }
-}
-
-@Preview(name = "Resumen · oscuro", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
-@Composable
-fun ActivitySummaryContentDarkPreview() {
-    RutetaTheme(darkTheme = true) {
-        Box(Modifier.background(MaterialTheme.colorScheme.background)) {
-            ActivitySummaryContent(
-                summary = sampleFeedPosts.last().toSummary(),
-                isDark = true,
-                modifier = Modifier.padding(20.dp),
-            )
-        }
-    }
-}
-
 /**
  * Gráfico interactivo de pulso cardíaco que muestra la curva del ritmo cardíaco (ppm).
  * Al pulsar o arrastrar sobre el gráfico, destaca la pulsación en el instante seleccionado.
