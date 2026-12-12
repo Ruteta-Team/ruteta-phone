@@ -6,6 +6,9 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
+// Cola local de waypoints pendientes de subir (tabla nueva de esta versión).
+import cat.ruteta.phone.data.waypoints.PendingWaypointDao
+import cat.ruteta.phone.data.waypoints.PendingWaypointEntity
 
 /**
  * Base de datos LOCAL del móvil (Room), archivo ruteta_room.db.
@@ -20,14 +23,18 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         ActivityEntity::class,
         TrackPointEntity::class,
         HeartRateSampleEntity::class,
-        SavedRouteEntity::class
+        SavedRouteEntity::class,
+        PendingWaypointEntity::class,
     ],
-    version = 3,
+    version = 4,
     exportSchema = false
 )
 abstract class RutetaRoomDb : RoomDatabase() {
     abstract fun activityDao(): ActivityDao
     abstract fun savedRouteDao(): SavedRouteDao
+
+    /** Cola de waypoints marcados durante la grabación y pendientes de subir. */
+    abstract fun pendingWaypointDao(): PendingWaypointDao
 
     companion object {
         internal val MIGRATION_1_2 = object : Migration(1, 2) {
@@ -76,6 +83,33 @@ abstract class RutetaRoomDb : RoomDatabase() {
             }
         }
 
+        /** Versión 4: cola de waypoints marcados durante la grabación (pending_waypoints). */
+        internal val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `pending_waypoints` (
+                        `clientId` TEXT NOT NULL,
+                        `activityId` TEXT NOT NULL,
+                        `name` TEXT NOT NULL,
+                        `description` TEXT,
+                        `latitude` REAL NOT NULL,
+                        `longitude` REAL NOT NULL,
+                        `createdAt` INTEGER NOT NULL,
+                        `photoPath` TEXT,
+                        `photoClientId` TEXT,
+                        `remotePoiId` INTEGER,
+                        `attempts` INTEGER NOT NULL,
+                        `lastError` TEXT,
+                        PRIMARY KEY(`clientId`),
+                        FOREIGN KEY(`activityId`) REFERENCES `activities`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_pending_waypoints_activityId` ON `pending_waypoints` (`activityId`)")
+            }
+        }
+
         @Volatile private var instance: RutetaRoomDb? = null
 
         fun get(context: Context): RutetaRoomDb =
@@ -84,7 +118,7 @@ abstract class RutetaRoomDb : RoomDatabase() {
                     context.applicationContext,
                     RutetaRoomDb::class.java,
                     "ruteta_room.db"
-                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3).build().also { instance = it }
+                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4).build().also { instance = it }
             }
     }
 }

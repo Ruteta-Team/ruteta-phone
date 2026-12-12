@@ -8,6 +8,7 @@ import cat.ruteta.phone.data.RutetaRoomDb
 import cat.ruteta.phone.data.SesionStore
 import cat.ruteta.phone.data.activities.ActivityNetworkClient
 import cat.ruteta.phone.data.activities.toUploadApiValue
+import cat.ruteta.phone.data.fotos.PoiRepository
 
 /** Executa la cua de pujada amb les restriccions de xarxa de SyncScheduler. */
 class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
@@ -18,8 +19,14 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
         val uploader = RemoteActivityUploader(
             ActivityNetworkClient.create(session),
         )
-        val queue = ActivitySyncQueue(RutetaRoomDb.get(applicationContext).activityDao(), uploader)
-        return if (queue.uploadPending()) Result.retry() else Result.success()
+        val db = RutetaRoomDb.get(applicationContext)
+        val queue = ActivitySyncQueue(db.activityDao(), uploader)
+        val activitiesRetry = queue.uploadPending()
+        // Después de las actividades, los waypoints marcados al grabar: necesitan que su
+        // actividad ya esté en el servidor.
+        val waypoints = WaypointSyncQueue(db.activityDao(), db.pendingWaypointDao(), PoiRepository(applicationContext))
+        val waypointsRetry = waypoints.uploadPending()
+        return if (activitiesRetry || waypointsRetry) Result.retry() else Result.success()
     }
 }
 

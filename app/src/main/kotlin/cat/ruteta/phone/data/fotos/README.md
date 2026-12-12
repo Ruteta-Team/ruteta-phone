@@ -42,6 +42,21 @@ Components de la interfície:
 - Només l'autor d'un punt el pot esborrar i hi pot afegir fotos (`isMine`). La pantalla amaga aquestes accions en els punts dels altres.
 - Límits de l'API: 100 punts per ruta o activitat i 10 fotos per punt. A partir de 10 fotos, la pantalla ja no ofereix afegir-ne més.
 
+## Waypoints durant la gravació (com a Wikiloc)
+
+A la pantalla de gravació (`ActiveRecordingScreen`) hi ha el botó «Afegir waypoint» (`ui/components/BotonWaypoint.kt`). Hi és en tots els tipus d'activitat (córrer, caminar i ciclisme), tant en marxa com en pausa.
+
+- La posició es pren **en prémer el botó**, amb l'última ubicació del GPS (`GpsTrackingManager.lastLocation`). Així el punt queda on era l'usuari encara que trigui a escriure el nom o a fer la foto. Si encara no hi ha senyal GPS, l'app ho avisa i no obre el diàleg.
+- El diàleg demana un nom (per defecte «Waypoint N»), una descripció opcional i una foto opcional (càmera o galeria, amb `SelectorFoto`).
+- Mentre es grava, l'activitat encara no és al servidor i l'API no hi accepta punts. Per això `WaypointRepository` desa el waypoint a Room, a la taula `pending_waypoints` (`data/waypoints/`). Si porta foto, la prepara en aquell moment amb `PreparadorFotos` i en desa el JPEG a `files/waypoints/<clientId>.jpg`.
+- `SyncWorker`, després de pujar les activitats, executa `WaypointSyncQueue`. Per a cada waypoint amb l'activitat ja `SYNCED`:
+  1. crea el punt d'interès amb el seu `clientId`, de manera que la API no el duplica si es repeteix;
+  2. apunta l'id que retorna l'API (`remotePoiId`), per no tornar-lo a crear si falla la foto;
+  3. puja la foto amb el seu propi `clientId`;
+  4. esborra la fila i el JPEG local.
+- Sense connexió, amb la sessió caducada, amb massa peticions (429) o amb un error del servidor (5xx), es torna a provar més tard. Si l'error és definitiu (400, 403, 404, 413 o el límit de punts), es descarta. Si l'activitat queda `FAILED` o s'esborra, els seus waypoints també es descarten.
+- Un cop pujats, els waypoints es veuen a la pantalla de l'activitat del perfil (`ActivityPoisScreen`), com els altres punts d'interès.
+
 ## Fotos
 
 - En afegir una foto, `SelectorFoto` obre un full inferior amb dues opcions. Cap de les dues demana permisos.
@@ -71,6 +86,7 @@ El perfil es consulta cada vegada que s'obre la pantalla. El nom i la foto es gu
 
 ## Pendent
 
-- Triar la posició d'un punt nou al mapa en lloc de fer servir la ubicació actual.
+- Mostrar al mapa de la gravació els waypoints que s'han marcat.
+- Triar la posició d'un punt nou sobre el recorregut quan s'afegeix després d'acabar l'activitat.
 - Mostrar els punts d'interès al mapa de la ruta i de la gravació.
 - Quan el nom canvia, la resta de l'app no l'actualitza fins que es torna a obrir l'app.
