@@ -75,7 +75,6 @@ import cat.ruteta.phone.ui.components.RouteMapSnippet
 import cat.ruteta.phone.ui.components.PortadaRuta
 import cat.ruteta.phone.data.fotos.PoiOwner
 import cat.ruteta.phone.data.fotos.Portadas
-import cat.ruteta.phone.data.fotos.PortadaRepository
 import androidx.compose.runtime.collectAsState
 import cat.ruteta.phone.ui.theme.DarkCardBackground
 import cat.ruteta.phone.ui.theme.DarkCardBorder
@@ -787,11 +786,8 @@ fun UserRouteCard(
     val activeBg = if (isDark) DarkPurplePrimary else PurpleDarkPill
     // Foto de portada de la ruta (solo las rutas guardadas en la API, «remote_<id>», pueden tener).
     val portadas by Portadas.observe(LocalContext.current).collectAsState()
-    val context = LocalContext.current
     val owner = remember(route.id) { PoiOwner.forRouteId(route.id) }
     val urlPortada = owner?.let { Portadas.urlEn(portadas, it) }
-    // Si nadie ha elegido portada, se busca la primera foto de los waypoints de la ruta.
-    LaunchedEffect(owner) { owner?.let { PortadaRepository(context.applicationContext).portadaPorDefecto(it) } }
 
     Card(
         onClick = onClick,

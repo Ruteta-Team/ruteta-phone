@@ -62,6 +62,19 @@ class WaypointRepository(private val context: Context) {
     fun observeForActivity(activityId: String): Flow<List<PendingWaypointEntity>> =
         dao.observeForActivity(activityId)
 
+    /**
+     * Borra las fotos que ya no son de ningún waypoint pendiente: al descartar una grabación, Room
+     * borra sus filas, pero no los ficheros. Las de menos de una hora se respetan, porque la foto
+     * se escribe un momento antes que su fila.
+     */
+    suspend fun limpiarFotosSueltas() = withContext(Dispatchers.IO) {
+        val enUso = dao.getAll().mapNotNull { it.photoPath }.toSet()
+        val limite = System.currentTimeMillis() - 60 * 60 * 1000L
+        File(context.filesDir, CARPETA).listFiles().orEmpty()
+            .filter { it.absolutePath !in enUso && it.lastModified() < limite }
+            .forEach { it.delete() }
+    }
+
     /** Escribe el JPEG preparado en files/waypoints/<clientId>.jpg y devuelve su ruta. */
     private suspend fun guardarFoto(clientId: String, uri: Uri): String {
         val jpeg = PreparadorFotos.prepararJpeg(context, uri)

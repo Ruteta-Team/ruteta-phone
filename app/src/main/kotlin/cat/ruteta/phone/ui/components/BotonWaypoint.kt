@@ -39,7 +39,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import cat.ruteta.phone.data.fotos.ErrorFotos
 import cat.ruteta.phone.data.waypoints.WaypointRepository
-import cat.ruteta.phone.gps.GpsTrackingManager
+import cat.ruteta.phone.gps.ubicacionPrecisa
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 
@@ -77,26 +78,41 @@ fun BotonWaypoint(
     var foto by rememberSaveable { mutableStateOf<String?>(null) }
     var mostrarSelector by remember { mutableStateOf(false) }
     var guardando by remember { mutableStateOf(false) }
+    // Mientras se espera una posición GPS precisa para el waypoint.
+    var buscando by remember { mutableStateOf(false) }
 
     OutlinedButton(
         onClick = {
-            val ultima = GpsTrackingManager.lastLocation.value
-            if (ultima == null) {
-                Toast.makeText(context, "Esperant el senyal GPS…", Toast.LENGTH_SHORT).show()
-            } else {
-                posicion = doubleArrayOf(ultima.latitude, ultima.longitude)
-                nombre = "Waypoint ${total + 1}"
-                descripcion = ""
-                foto = null
+            // Posición precisa (≤ 25 m) y reciente; si no hay, se espera hasta 10 s a una nueva.
+            buscando = true
+            scope.launch {
+                try {
+                    val actual = ubicacionPrecisa(context)
+                    if (actual == null) {
+                        Toast.makeText(context, "Encara no hi ha prou senyal GPS. Torna-ho a provar.", Toast.LENGTH_SHORT).show()
+                    } else {
+                        posicion = doubleArrayOf(actual.latitude, actual.longitude)
+                        nombre = "Waypoint ${total + 1}"
+                        descripcion = ""
+                        foto = null
+                    }
+                } finally {
+                    buscando = false
+                }
             }
         },
+        enabled = !buscando,
         modifier = modifier.fillMaxWidth().height(48.dp),
         shape = MaterialTheme.shapes.medium,
     ) {
         Icon(Icons.Default.AddLocationAlt, contentDescription = null, tint = accent)
         Spacer(Modifier.width(8.dp))
         Text(
-            text = if (total == 0) "Afegir waypoint" else "Afegir waypoint ($total)",
+            text = when {
+                buscando -> "Buscant la posició…"
+                total == 0 -> "Afegir waypoint"
+                else -> "Afegir waypoint ($total)"
+            },
             fontWeight = FontWeight.Bold,
             color = accent,
         )
@@ -110,7 +126,7 @@ fun BotonWaypoint(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
-                        "Es desarà al punt on ets ara i es pujarà amb l'activitat.",
+                        "Es desarà al punt on eres en prémer el botó i es pujarà amb l'activitat.",
                         fontSize = 13.sp,
                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
                     )
@@ -162,6 +178,11 @@ fun BotonWaypoint(
                             } catch (e: ErrorFotos) {
                                 // Solo puede fallar al leer la foto: el waypoint no se guarda.
                                 Toast.makeText(context, e.message, Toast.LENGTH_LONG).show()
+                            } catch (e: CancellationException) {
+                                throw e
+                            } catch (_: Exception) {
+                                // Por ejemplo, sin espacio en el móvil. No debe cerrar la app mientras graba.
+                                Toast.makeText(context, "No s'ha pogut desar el waypoint.", Toast.LENGTH_LONG).show()
                             } finally {
                                 guardando = false
                             }
