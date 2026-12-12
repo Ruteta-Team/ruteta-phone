@@ -13,8 +13,6 @@ import retrofit2.http.Body
 import retrofit2.http.POST
 import java.util.concurrent.TimeUnit
 
-data class RouteVisibilityRequest(val isPublic: Boolean)
-
 interface RouteApiService {
     @retrofit2.http.PATCH("api/v1/routes/{id}")
     suspend fun visibility(@retrofit2.http.Path("id") id: Long, @Body request: RouteVisibilityRequest): Response<RemoteSavedRoute>

@@ -361,7 +361,12 @@ fun ProfileScreen(
                                 },
                             )
                             DropdownMenuItem(
-                                text = { Text("Tancar sessió", color = MaterialTheme.colorScheme.error) },
+                                text = {
+                                    Text(
+                                        "Tancar sessió",
+                                        color = MaterialTheme.colorScheme.error
+                                    )
+                                },
                                 onClick = {
                                     showMenu = false
                                     showLogoutDialog = true
@@ -428,7 +433,11 @@ fun ProfileScreen(
                     }
                     profileError?.let { message ->
                         Spacer(modifier = Modifier.height(8.dp))
-                        Text(text = message, color = MaterialTheme.colorScheme.error, fontSize = 14.sp)
+                        Text(
+                            text = message,
+                            color = MaterialTheme.colorScheme.error,
+                            fontSize = 14.sp
+                        )
                     }
                 }
             }
@@ -439,14 +448,16 @@ fun ProfileScreen(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceAround,
                 ) {
-                    StatItem(label = "Activitats", value = activities?.size?.let { if (it >= 500) "500+" else it.toString() } ?: "—")
+                    StatItem(
+                        label = "Activitats",
+                        value = activities?.size?.let { if (it >= 500) "500+" else it.toString() }
+                            ?: "—")
                     StatItem(
                         label = "Rutes",
                         value = if (routeLoading || routeLoadError != null) "—" else allUserRoutes.size.toString(),
                     )
                 }
             }
-        }
 
         // Pestañas (Actividades / Rutas)
         item {

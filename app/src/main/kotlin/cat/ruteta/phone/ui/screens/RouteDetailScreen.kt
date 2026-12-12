@@ -499,11 +499,24 @@ fun MarkedRouteCard(
     }
 }
 
+private fun previewRouteDetail() = RouteDetail(
+    id = "preview-route",
+    title = "Volta pel bosc de Bellver",
+    distance = "3,4 km",
+    elevation = "+110 m",
+    duration = "45 min",
+    difficulty = "Moderada",
+    description = "Ruta de previsualització",
+    points = listOf(cat.ruteta.phone.routes.LatLng(39.563, 2.619),
+        cat.ruteta.phone.routes.LatLng(39.566, 2.622)),
+    elevationProfile = listOf(80f, 110f),
+)
+
 @Preview(name = "Ruta · claro", showBackground = true)
 @Composable
 fun RouteDetailLightPreview() {
     RutetaTheme(darkTheme = false) {
-        RouteDetailScreen(route = sampleRoutes[1].toDetail(), onBack = {}, isDark = false)
+        RouteDetailScreen(route = previewRouteDetail(), onBack = {}, isDark = false)
     }
 }
 
@@ -511,6 +524,6 @@ fun RouteDetailLightPreview() {
 @Composable
 fun RouteDetailDarkPreview() {
     RutetaTheme(darkTheme = true) {
-        RouteDetailScreen(route = sampleRoutes[0].toDetail(), onBack = {}, isDark = true)
+        RouteDetailScreen(route = previewRouteDetail(), onBack = {}, isDark = true)
     }
 }
