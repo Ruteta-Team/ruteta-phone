@@ -35,6 +35,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.automirrored.filled.DirectionsRun
 import androidx.compose.material.icons.filled.Map
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Navigation
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
@@ -43,6 +44,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -67,8 +69,10 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import cat.ruteta.phone.data.SesionStore
 import cat.ruteta.phone.data.activities.ActivityNetworkClient
 import cat.ruteta.phone.data.activities.RemoteProfileActivityRepository
+import cat.ruteta.phone.record.toSummary
 import cat.ruteta.phone.ui.viewmodel.ProfileActivitiesState
 import cat.ruteta.phone.ui.viewmodel.ProfileActivitiesViewModel
+import kotlin.math.roundToInt
 import java.time.Instant
 import java.time.ZoneId
 import cat.ruteta.phone.routes.toDetail
@@ -339,7 +343,7 @@ fun ProfileScreen(
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
-                            text = initials.ifEmpty { "EA" },
+                            text = initials.ifEmpty { "" },
                             color = Color.White,
                             fontWeight = FontWeight.Bold,
                             fontSize = 24.sp,
@@ -388,8 +392,8 @@ fun ProfileScreen(
                 horizontalArrangement = Arrangement.SpaceAround,
             ) {
                 StatItem(label = "Activitats", value = activities?.size?.let { if (it >= 500) "500+" else it.toString() } ?: "—")
-                StatItem(label = "Seguidors", value = "1.204")
-                StatItem(label = "Seguint", value = "312")
+                StatItem(label = "Seguidors", value = "0")
+                StatItem(label = "Seguint", value = "0")
             }
         }
 
@@ -530,13 +534,13 @@ fun ProfileScreen(
         )
     }
 
-    // Puntos de interés de una actividad, por encima del perfil
+    // Resumen de la actividad en hoja inferior (slide), por encima del perfil
     openedActivity?.let { activity ->
-        ActivityPoisScreen(
+        ProfileActivitySummarySheet(
             activity = activity,
-            onBack = { openedActivity = null },
-            // Tras renombrarla o borrarla se vuelve a pedir el listado, para que el perfil muestre
-            // lo mismo que la API.
+            authorName = name,
+            onDismiss = { openedActivity = null },
+            isDark = isDark,
             onChanged = { activitiesViewModel?.loadActivities() },
             onDeleted = {
                 openedActivity = null
@@ -788,7 +792,7 @@ fun MetricColumn(title: String, value: String) {
 fun ProfileScreenLightPreview() {
     RutetaTheme(darkTheme = false) {
         ProfileScreen(
-            userProfile = UserProfile("Edu Aguiló", "eduaguilo", "edu@example.com"),
+            userProfile = UserProfile("Ruteta", "ruteta", "ruteta@example.com"),
             isDark = false,
         )
     }
@@ -803,8 +807,172 @@ fun ProfileScreenLightPreview() {
 fun ProfileScreenDarkPreview() {
     RutetaTheme(darkTheme = true) {
         ProfileScreen(
-            userProfile = UserProfile("Edu Aguiló", "eduaguilo", "edu@example.com"),
+            userProfile = UserProfile("Ruteta", "ruteta", "ruteta@example.com"),
             isDark = true,
         )
     }
 }
+
+/**
+ * Muestra el resumen de una actividad del Perfil en una hoja inferior (slide),
+ * incluyendo la sección de puntos de interés y opciones de renombrar/borrar.
+ */
+@Composable
+fun ProfileActivitySummarySheet(
+    activity: RemoteActivitySummary,
+    authorName: String,
+    onDismiss: () -> Unit,
+    isDark: Boolean = isSystemInDarkTheme(),
+    onChanged: (RemoteActivitySummary) -> Unit = {},
+    onDeleted: () -> Unit = {},
+) {
+    val context = LocalContext.current
+    val repo = remember(context) { cat.ruteta.phone.data.activities.ActivityEditRepository(context) }
+    val db = remember(context) { cat.ruteta.phone.data.RutetaRoomDb.get(context) }
+    val scope = rememberCoroutineScope()
+
+    var current by remember(activity.id) { mutableStateOf(activity) }
+    var showMenu by remember { mutableStateOf(false) }
+    var showRename by remember { mutableStateOf(false) }
+    var showDelete by remember { mutableStateOf(false) }
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+
+    var dbHrSamples by remember(current.id) { mutableStateOf<List<Int>?>(null) }
+    LaunchedEffect(current.id) {
+        try {
+            val samples = db.activityDao().getHeartRateSamples(current.id)
+            if (samples.isNotEmpty()) {
+                dbHrSamples = samples.map { it.bpm.roundToInt() }
+            }
+        } catch (_: Exception) {}
+    }
+
+    fun action(block: suspend () -> Unit) {
+        scope.launch {
+            busy = true
+            error = null
+            try {
+                block()
+            } catch (e: ErrorFotos) {
+                error = e.message
+            } finally {
+                busy = false
+            }
+        }
+    }
+
+    val summary = remember(current, authorName, dbHrSamples) {
+        val base = current.toSummary(authorName = authorName)
+        if (dbHrSamples != null) {
+            val samples = dbHrSamples!!
+            base.copy(
+                averageHeartRate = samples.average().roundToInt(),
+                maxHeartRate = samples.maxOrNull() ?: base.maxHeartRate,
+                heartRateSamples = samples,
+            )
+        } else {
+            base
+        }
+    }
+
+    ActivitySummarySheet(
+        summary = summary,
+        onDismiss = onDismiss,
+        isDark = isDark,
+        headerActions = {
+            Box {
+                IconButton(onClick = { showMenu = true }, enabled = !busy) {
+                    Icon(Icons.Default.MoreVert, contentDescription = "Més opcions")
+                }
+                DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
+                    DropdownMenuItem(
+                        text = { Text("Canviar el nom") },
+                        onClick = {
+                            showMenu = false
+                            showRename = true
+                        },
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Esborrar l'activitat", color = MaterialTheme.colorScheme.error) },
+                        onClick = {
+                            showMenu = false
+                            showDelete = true
+                        },
+                    )
+                }
+            }
+        },
+        extraContentAboveSplits = {
+            Column {
+                if (busy) {
+                    Spacer(Modifier.height(8.dp))
+                    CircularProgressIndicator(modifier = Modifier.fillMaxWidth())
+                }
+                error?.let {
+                    Spacer(Modifier.height(8.dp))
+                    Text(text = it, color = MaterialTheme.colorScheme.error, fontSize = 14.sp)
+                }
+                cat.ruteta.phone.ui.components.SeccionPuntosInteres(
+                    owner = cat.ruteta.phone.data.fotos.PoiOwner.Activity(current.id),
+                    posicionPorDefecto = null,
+                )
+            }
+        },
+    )
+
+    if (showRename) {
+        var newTitle by remember { mutableStateOf(current.title) }
+        val valid = newTitle.isNotBlank() && newTitle.trim().length <= 100
+        AlertDialog(
+            onDismissRequest = { showRename = false },
+            title = { Text("Canviar el nom") },
+            text = {
+                OutlinedTextField(
+                    value = newTitle,
+                    onValueChange = { newTitle = it.take(100) },
+                    label = { Text("Nom de l'activitat") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = valid,
+                    onClick = {
+                        showRename = false
+                        action {
+                            val renamed = repo.rename(current.id, newTitle)
+                            current = renamed
+                            onChanged(renamed)
+                        }
+                    },
+                ) { Text("Desar") }
+            },
+            dismissButton = { TextButton(onClick = { showRename = false }) { Text("Cancel·lar") } },
+        )
+    }
+
+    if (showDelete) {
+        AlertDialog(
+            onDismissRequest = { showDelete = false },
+            title = { Text("Esborrar l'activitat") },
+            text = {
+                Text("S'esborraran «${current.title}», el seu recorregut, el pols i els punts d'interès amb les seves fotos. No es pot desfer.")
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showDelete = false
+                        action {
+                            repo.delete(current.id)
+                            onDeleted()
+                        }
+                    },
+                ) { Text("Esborrar", color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = { TextButton(onClick = { showDelete = false }) { Text("Cancel·lar") } },
+        )
+    }
+}
+

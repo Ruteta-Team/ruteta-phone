@@ -22,7 +22,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Terrain
@@ -34,20 +38,33 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import cat.ruteta.phone.record.ActivitySummary
 import cat.ruteta.phone.record.toSummary
+import kotlin.math.roundToInt
 import cat.ruteta.phone.data.ActivityType
 import cat.ruteta.phone.ui.components.WalkerIcon
 import cat.ruteta.phone.ui.components.RouteSketch
@@ -71,6 +88,8 @@ fun ActivitySummarySheet(
     summary: ActivitySummary,
     onDismiss: () -> Unit,
     isDark: Boolean = isSystemInDarkTheme(),
+    headerActions: (@Composable () -> Unit)? = null,
+    extraContentAboveSplits: (@Composable () -> Unit)? = null,
 ) {
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -80,6 +99,8 @@ fun ActivitySummarySheet(
         ActivitySummaryContent(
             summary = summary,
             isDark = isDark,
+            headerActions = headerActions,
+            extraContentAboveSplits = extraContentAboveSplits,
             modifier = Modifier
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp)
@@ -94,6 +115,8 @@ fun ActivitySummaryContent(
     summary: ActivitySummary,
     isDark: Boolean,
     modifier: Modifier = Modifier,
+    headerActions: (@Composable () -> Unit)? = null,
+    extraContentAboveSplits: (@Composable () -> Unit)? = null,
 ) {
     val pillBg = if (isDark) DarkPurplePrimary else PurpleDarkPill
     val routeColor = if (isDark) MapRouteDark else MapRouteLight
@@ -112,7 +135,7 @@ fun ActivitySummaryContent(
                 }
             }
             Spacer(Modifier.width(12.dp))
-            Column {
+            Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = summary.title,
                     fontWeight = FontWeight.Bold,
@@ -124,6 +147,9 @@ fun ActivitySummaryContent(
                     fontSize = 13.sp,
                     color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f),
                 )
+            }
+            if (headerActions != null) {
+                headerActions()
             }
         }
 
@@ -165,6 +191,12 @@ fun ActivitySummaryContent(
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             SummaryStat(stringResource(R.string.metric_elevation), summary.elevation, Icons.Default.Terrain, pillBg, Modifier.weight(1f))
             SummaryStat(stringResource(R.string.metric_calories), summary.calories, Icons.Default.LocalFireDepartment, pillBg, Modifier.weight(1f))
+        }
+
+        // Puntos de interés u otros contenidos extra situados justo encima de los parciales
+        if (extraContentAboveSplits != null) {
+            Spacer(Modifier.height(24.dp))
+            extraContentAboveSplits()
         }
 
         // Parciales por kilómetro
@@ -212,6 +244,31 @@ fun ActivitySummaryContent(
                     )
                 }
             }
+        }
+
+        // Gráfico de pulso cardíaco (debajo de los parciales)
+        if (summary.heartRateSamples.isNotEmpty()) {
+            Spacer(Modifier.height(24.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    imageVector = Icons.Default.Favorite,
+                    contentDescription = null,
+                    tint = Color(0xFFE53935),
+                    modifier = Modifier.size(20.dp),
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = "Pols cardíac",
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 18.sp,
+                    color = MaterialTheme.colorScheme.onBackground,
+                )
+            }
+            Spacer(Modifier.height(12.dp))
+            HeartRateGraph(
+                samples = summary.heartRateSamples,
+                isDark = isDark,
+            )
         }
     }
 }
@@ -327,3 +384,210 @@ fun ActivitySummaryContentDarkPreview() {
         }
     }
 }
+
+/**
+ * Gráfico interactivo de pulso cardíaco que muestra la curva del ritmo cardíaco (ppm).
+ * Al pulsar o arrastrar sobre el gráfico, destaca la pulsación en el instante seleccionado.
+ */
+@Composable
+fun HeartRateGraph(
+    samples: List<Int>,
+    modifier: Modifier = Modifier,
+    isDark: Boolean = isSystemInDarkTheme(),
+    lineColor: Color = Color(0xFFE53935),
+) {
+    if (samples.isEmpty()) return
+
+    val minBpm = (samples.minOrNull() ?: 100).coerceAtLeast(60)
+    val maxBpm = (samples.maxOrNull() ?: 180).coerceAtMost(220)
+    val avgBpm = samples.average().roundToInt()
+
+    var selectedIndex by remember { mutableStateOf<Int?>(null) }
+
+    Column(modifier = modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            HeartStatItem(label = "Mínim", value = "$minBpm ppm", isDark = isDark)
+            HeartStatItem(label = "Mitjana", value = "$avgBpm ppm", isDark = isDark, highlight = true)
+            HeartStatItem(label = "Màxim", value = "$maxBpm ppm", isDark = isDark)
+        }
+
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(170.dp)
+                .clip(RoundedCornerShape(16.dp))
+                .background(MaterialTheme.colorScheme.onBackground.copy(alpha = 0.04f))
+                .padding(horizontal = 16.dp, vertical = 12.dp)
+                .pointerInput(samples) {
+                    detectTapGestures(
+                        onPress = { offset ->
+                            val width = size.width
+                            if (width > 0) {
+                                val index = ((offset.x / width) * (samples.size - 1))
+                                    .roundToInt()
+                                    .coerceIn(0, samples.size - 1)
+                                selectedIndex = index
+                            }
+                        }
+                    )
+                }
+                .pointerInput(samples) {
+                    detectDragGestures(
+                        onDragStart = { offset ->
+                            val width = size.width
+                            if (width > 0) {
+                                val index = ((offset.x / width) * (samples.size - 1))
+                                    .roundToInt()
+                                    .coerceIn(0, samples.size - 1)
+                                selectedIndex = index
+                            }
+                        },
+                        onDragEnd = { selectedIndex = null },
+                        onDragCancel = { selectedIndex = null },
+                        onDrag = { change, _ ->
+                            val width = size.width
+                            if (width > 0) {
+                                val index = ((change.position.x / width) * (samples.size - 1))
+                                    .roundToInt()
+                                    .coerceIn(0, samples.size - 1)
+                                selectedIndex = index
+                            }
+                        }
+                    )
+                }
+        ) {
+            val gridColor = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.1f)
+
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val width = size.width
+                val height = size.height
+                val bpmRange = (maxBpm - minBpm).coerceAtLeast(10).toFloat()
+
+                // Líneas guía horizontales para max, avg y min
+                val yMax = 10.dp.toPx()
+                val yAvg = height / 2f
+                val yMin = height - 10.dp.toPx()
+
+                val dashEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 10f), 0f)
+
+                drawLine(gridColor, Offset(0f, yMax), Offset(width, yMax), strokeWidth = 1.dp.toPx(), pathEffect = dashEffect)
+                drawLine(gridColor, Offset(0f, yAvg), Offset(width, yAvg), strokeWidth = 1.dp.toPx(), pathEffect = dashEffect)
+                drawLine(gridColor, Offset(0f, yMin), Offset(width, yMin), strokeWidth = 1.dp.toPx(), pathEffect = dashEffect)
+
+                // Coordenadas de los puntos del gráfico
+                val points = samples.mapIndexed { index, bpm ->
+                    val x = (index.toFloat() / (samples.size - 1).coerceAtLeast(1)) * width
+                    val normalizedY = (bpm - minBpm).toFloat() / bpmRange
+                    val y = height - (normalizedY * (height - 24.dp.toPx()) + 12.dp.toPx())
+                    Offset(x, y)
+                }
+
+                if (points.size >= 2) {
+                    val path = Path()
+                    val fillPath = Path()
+
+                    path.moveTo(points.first().x, points.first().y)
+                    fillPath.moveTo(points.first().x, height)
+                    fillPath.lineTo(points.first().x, points.first().y)
+
+                    for (i in 0 until points.size - 1) {
+                        val p1 = points[i]
+                        val p2 = points[i + 1]
+                        val cx = (p1.x + p2.x) / 2f
+                        path.cubicTo(cx, p1.y, cx, p2.y, p2.x, p2.y)
+                        fillPath.cubicTo(cx, p1.y, cx, p2.y, p2.x, p2.y)
+                    }
+
+                    fillPath.lineTo(points.last().x, height)
+                    fillPath.close()
+
+                    // Relleno degradado
+                    drawPath(
+                        path = fillPath,
+                        brush = Brush.verticalGradient(
+                            colors = listOf(lineColor.copy(alpha = 0.35f), lineColor.copy(alpha = 0.0f))
+                        )
+                    )
+
+                    // Línea del trazo
+                    drawPath(
+                        path = path,
+                        color = lineColor,
+                        style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round)
+                    )
+                }
+
+                // Indicador táctil del punto seleccionado
+                selectedIndex?.let { idx ->
+                    if (idx in points.indices) {
+                        val point = points[idx]
+                        drawLine(
+                            color = lineColor.copy(alpha = 0.4f),
+                            start = Offset(point.x, 0f),
+                            end = Offset(point.x, height),
+                            strokeWidth = 2.dp.toPx()
+                        )
+                        drawCircle(
+                            color = lineColor,
+                            radius = 6.dp.toPx(),
+                            center = point
+                        )
+                        drawCircle(
+                            color = Color.White,
+                            radius = 3.dp.toPx(),
+                            center = point
+                        )
+                    }
+                }
+            }
+
+            // Etiqueta flotante con las ppm del punto seleccionado
+            selectedIndex?.let { idx ->
+                if (idx in samples.indices) {
+                    val bpm = samples[idx]
+                    Surface(
+                        color = lineColor,
+                        shape = RoundedCornerShape(8.dp),
+                        modifier = Modifier.align(Alignment.TopCenter)
+                    ) {
+                        Text(
+                            text = "$bpm ppm",
+                            color = Color.White,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 12.sp,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun HeartStatItem(
+    label: String,
+    value: String,
+    isDark: Boolean,
+    highlight: Boolean = false,
+) {
+    val activeColor = if (highlight) Color(0xFFE53935) else MaterialTheme.colorScheme.onBackground
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(
+            text = label,
+            fontSize = 12.sp,
+            color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f),
+        )
+        Spacer(Modifier.height(2.dp))
+        Text(
+            text = value,
+            fontWeight = FontWeight.Bold,
+            fontSize = 15.sp,
+            color = activeColor,
+        )
+    }
+}
+
