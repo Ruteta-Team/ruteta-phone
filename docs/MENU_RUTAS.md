@@ -17,6 +17,18 @@ activitats. Surt a dos llocs:
 L'etiqueta **Pública / Privada** del detall es manté, però el botó gran de text que
 hi havia a sota desapareix: ara es canvia des del menú.
 
+## Un sol lloc per canviar la visibilitat
+
+Al detall de la ruta hi havia, a més del menú ⋮, un interruptor «Ruta pública»
+(`RouteVisibilityControl`, arribat amb el PR 59). Es treu perquè:
+
+- tornava a demanar la ruta al servidor pel seu compte i feia el PATCH sense actualitzar
+  Room, l'etiqueta Pública/Privada ni el menú ⋮, de manera que la pantalla mostrava dos
+  estats diferents;
+- no feia res amb les rutes que encara no són al servidor (`local_…`).
+
+Ara la visibilitat es canvia només des del ⋮ i l'etiqueta Pública/Privada en mostra l'estat.
+
 ## Detalls
 
 - `MenuRuta` (`ui/components/MenuRuta.kt`) és un sol component que fan servir les dues

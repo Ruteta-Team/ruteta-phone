@@ -211,7 +211,7 @@ fun RouteDetailScreen(
                 }
             }
 
-            cat.ruteta.phone.ui.components.RouteVisibilityControl(route.id)
+            // La visibilidad se cambia solo desde el menú ⋮ (MenuRuta); aquí solo se muestra la etiqueta.
             Spacer(Modifier.height(18.dp))
 
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
