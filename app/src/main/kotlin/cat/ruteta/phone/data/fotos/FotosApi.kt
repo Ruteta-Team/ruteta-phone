@@ -8,6 +8,7 @@ import okhttp3.Cache
 import okhttp3.MultipartBody
 import okhttp3.OkHttpClient
 import okhttp3.RequestBody
+import okhttp3.ResponseBody
 import retrofit2.Response
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
@@ -48,6 +49,20 @@ internal interface FotosApiService {
         @Part file: MultipartBody.Part,
         @Part("clientId") clientId: RequestBody,
     ): Response<RemotePhoto>
+
+    // Foto de portada (ruteta-docs/API-BACKEND.md, apartado 10). Los envía PortadaRepository desde
+    // SyncWorker, con reintentos.
+    @PUT("api/v1/routes/{id}/cover")
+    suspend fun setRouteCover(@Path("id") routeId: Long, @Body request: CoverRequest): Response<ResponseBody>
+
+    @DELETE("api/v1/routes/{id}/cover")
+    suspend fun deleteRouteCover(@Path("id") routeId: Long): Response<ResponseBody>
+
+    @PUT("api/v1/activities/{id}/cover")
+    suspend fun setActivityCover(@Path("id") activityId: String, @Body request: CoverRequest): Response<ResponseBody>
+
+    @DELETE("api/v1/activities/{id}/cover")
+    suspend fun deleteActivityCover(@Path("id") activityId: String): Response<ResponseBody>
 
     @DELETE("api/v1/photos/{id}")
     suspend fun deletePhoto(@Path("id") photoId: Long): Response<Unit>

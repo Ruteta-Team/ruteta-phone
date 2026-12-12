@@ -66,6 +66,9 @@ import cat.ruteta.phone.routes.generateElevationProfile
 import kotlinx.coroutines.launch
 import cat.ruteta.phone.routes.toDetail
 import cat.ruteta.phone.ui.components.RouteMapSnippet
+import cat.ruteta.phone.ui.components.PortadaRuta
+import cat.ruteta.phone.data.fotos.Portadas
+import androidx.compose.runtime.collectAsState
 import cat.ruteta.phone.ui.components.RouteSketch
 import cat.ruteta.phone.ui.theme.DarkCardBackground
 import cat.ruteta.phone.ui.theme.DarkPurplePrimary
@@ -98,6 +101,9 @@ fun RouteDetailScreen(
     val isMarked = selected?.id == route.id
     val accent = if (isDark) DarkPurplePrimary else PurpleDarkPill
     val routeColor = if (isDark) MapRouteDark else MapRouteLight
+    // Foto de portada elegida entre las de los waypoints (solo rutas guardadas en la API).
+    val portadas by Portadas.observe(LocalContext.current).collectAsState()
+    val urlPortada = PoiOwner.forRouteId(route.id)?.let { Portadas.urlEn(portadas, it) }
 
     val elevationValues = remember(route) {
         if (route.elevationProfile.size >= 2) route.elevationProfile
@@ -114,9 +120,11 @@ fun RouteDetailScreen(
     ) {
         // Vista previa del trazado con botón de volver y botón de eliminar
         Box(modifier = Modifier.fillMaxWidth().height(240.dp)) {
-            RouteMapSnippet(
+            // Portada: mapa con el trazado y, deslizando, la foto de portada si se ha elegido.
+            PortadaRuta(
                 points = route.points,
                 routeColor = routeColor,
+                urlPortada = urlPortada,
                 modifier = Modifier.fillMaxSize(),
                 shape = RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp),
             )

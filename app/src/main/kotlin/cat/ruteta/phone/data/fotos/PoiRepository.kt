@@ -53,6 +53,14 @@ class PoiRepository(private val context: Context) {
         }
     }
 
+    /**
+     * Sube una foto que ya está preparada en JPEG. La usa la cola de waypoints, que prepara la
+     * foto al marcar el waypoint y la guarda hasta que la actividad está en el servidor.
+     */
+    suspend fun uploadPhotoJpeg(poiId: Long, jpeg: ByteArray, clientId: String): RemotePhoto = llamar {
+        api.uploadPhoto(poiId, parteFoto(jpeg), clientId.toRequestBody(TEXTO)).cuerpo()
+    }
+
     suspend fun deletePhoto(photo: RemotePhoto) {
         llamar { api.deletePhoto(photo.id).cuerpo() }
         CargadorFotos.olvidar(photo.url)

@@ -8,6 +8,9 @@ import cat.ruteta.phone.data.RutetaRoomDb
 import cat.ruteta.phone.data.SesionStore
 import cat.ruteta.phone.data.activities.ActivityNetworkClient
 import cat.ruteta.phone.data.activities.toUploadApiValue
+import cat.ruteta.phone.data.fotos.PoiRepository
+import cat.ruteta.phone.data.fotos.PortadaRepository
+import cat.ruteta.phone.data.waypoints.WaypointRepository
 
 /** Executa la cua de pujada amb les restriccions de xarxa de SyncScheduler. */
 class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
@@ -18,8 +21,25 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
         val uploader = RemoteActivityUploader(
             ActivityNetworkClient.create(session),
         )
-        val queue = ActivitySyncQueue(RutetaRoomDb.get(applicationContext).activityDao(), uploader)
-        return if (queue.uploadPending()) Result.retry() else Result.success()
+        val db = RutetaRoomDb.get(applicationContext)
+        val queue = ActivitySyncQueue(db.activityDao(), uploader)
+        val activitiesRetry = queue.uploadPending()
+        // Después de las actividades, los waypoints marcados al grabar: necesitan que su
+        // actividad ya esté en el servidor.
+        val portadas = PortadaRepository(applicationContext)
+        val waypoints = WaypointSyncQueue(
+            db.activityDao(),
+            db.pendingWaypointDao(),
+            PoiRepository(applicationContext),
+            // La primera foto de una actividad sin portada pasa a ser su portada.
+            alSubirFoto = portadas::primeraFoto,
+        )
+        val waypointsRetry = waypoints.uploadPending()
+        // Las portadas que se eligieron sin conexión o que no llegaron al servidor.
+        val coversRetry = portadas.enviarPendientes()
+        // Fotos de waypoints de grabaciones descartadas, que Room ya no tiene.
+        WaypointRepository(applicationContext).limpiarFotosSueltas()
+        return if (activitiesRetry || waypointsRetry || coversRetry) Result.retry() else Result.success()
     }
 }
 

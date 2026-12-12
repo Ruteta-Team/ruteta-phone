@@ -13,6 +13,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
+import cat.ruteta.phone.data.fotos.PoiOwner
+import cat.ruteta.phone.data.fotos.Portadas
 
 /**
  * Repositorio local para el almacenamiento, consulta y persistencia offline de rutas en Room.
@@ -40,7 +42,10 @@ class SavedRouteRepository(
     }
 
     suspend fun downloadRoute(id: Long): SavedRouteEntity {
-        val route = RouteNetworkClient.create(sesionStore).getRoute(id).requireRouteBody().toSavedEntity()
+        val remote = RouteNetworkClient.create(sesionStore).getRoute(id).requireRouteBody()
+        // Si el servidor ya devuelve la portada, se guarda para mostrarla en la tarjeta.
+        Portadas.desdeServidor(PoiOwner.Route(remote.id), remote.coverPhotoUrl)
+        val route = remote.toSavedEntity()
         saveRoute(route)
         return route
     }
