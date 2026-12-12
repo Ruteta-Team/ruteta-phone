@@ -165,7 +165,7 @@ fun ProfileScreen(
             }
         }
     }
-    val savedRouteDetails by savedRepo.observeAllRouteDetails().collectAsStateWithLifecycle(initialValue = emptyList())
+    val savedRouteDetails by savedRepo.observeMyRouteDetails().collectAsStateWithLifecycle(initialValue = emptyList())
 
     val cardBg = if (isDark) DarkCardBackground else LightCardBackground
     val cardBorder = if (isDark) DarkCardBorder else LightCardBorder
