@@ -410,8 +410,7 @@ fun ProfileScreen(
                     Spacer(modifier = Modifier.width(16.dp))
                     Column {
                         Text(
-                            text = initials.ifEmpty { "" },
-                            color = Color.White,
+                            text = name,
                             fontWeight = FontWeight.Bold,
                             fontSize = 20.sp,
                             color = MaterialTheme.colorScheme.onBackground,
@@ -442,6 +441,7 @@ fun ProfileScreen(
                 StatItem(label = "Seguint", value = "0")
             }
 
+        }
             // Pestañas (Actividades / Rutas)
             item {
                 ProfileTabsSegment(
