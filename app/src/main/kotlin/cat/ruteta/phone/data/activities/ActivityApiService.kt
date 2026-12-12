@@ -20,12 +20,33 @@ internal data class HealthConsentRequest(val otorgado: Boolean)
 /** Cuerpo de PATCH /api/v1/activities/{id}: el título nuevo (RX-02). */
 internal data class ActivityTitleRequest(val title: String)
 
+/** Respuesta de GET /api/v1/activities/{id}: el resumen con sus puntos GPS. */
+internal data class RemoteActivityDetail(
+    val activity: RemoteActivitySummary,
+    val trackPoints: List<RemoteTrackPoint> = emptyList(),
+)
+
+/** Un punto GPS de la actividad tal como lo devuelve la API (ordenados por seq). */
+internal data class RemoteTrackPoint(
+    val seq: Int,
+    val segmentIndex: Int = 0,
+    val time: Long,
+    val latitude: Double,
+    val longitude: Double,
+    val altitude: Double? = null,
+    val accuracy: Double? = null,
+)
+
 internal interface ActivityApiService {
     @PUT("api/v1/consentimientos/salud")
     suspend fun setHealthConsent(@Body request: HealthConsentRequest): Response<Unit>
 
     @GET("api/v1/activities")
     suspend fun getActivities(): Response<List<RemoteActivitySummary>>
+
+    /** Actividad completa con el recorrido (para guardarla como ruta). */
+    @GET("api/v1/activities/{id}")
+    suspend fun getActivity(@Path("id") id: String): Response<RemoteActivityDetail>
 
     @PUT("api/v1/activities/{id}")
     suspend fun uploadActivity(

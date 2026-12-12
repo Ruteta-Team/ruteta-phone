@@ -927,6 +927,8 @@ fun ProfileActivitySummarySheet(
 ) {
     val context = LocalContext.current
     val repo = remember(context) { cat.ruteta.phone.data.activities.ActivityEditRepository(context) }
+    // Recorrido de la actividad (Room o API), para volver a hacerla o publicarla.
+    val trackRepo = remember(context) { cat.ruteta.phone.data.activities.ActivityTrackRepository(context) }
     val db = remember(context) { cat.ruteta.phone.data.RutetaRoomDb.get(context) }
     val scope = rememberCoroutineScope()
 
@@ -955,6 +957,11 @@ fun ProfileActivitySummarySheet(
                 block()
             } catch (e: ErrorFotos) {
                 error = e.message
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // Cualquier otro fallo (respuesta inesperada...) con un texto genérico.
+                error = "No s'ha pogut completar. Torna-ho a provar."
             } finally {
                 busy = false
             }
