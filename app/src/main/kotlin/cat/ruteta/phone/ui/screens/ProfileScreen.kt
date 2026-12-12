@@ -931,6 +931,10 @@ fun ProfileActivitySummarySheet(
     val trackRepo = remember(context) { cat.ruteta.phone.data.activities.ActivityTrackRepository(context) }
     val db = remember(context) { cat.ruteta.phone.data.RutetaRoomDb.get(context) }
     val scope = rememberCoroutineScope()
+    // «Convertir en ruta»: la ruta se guarda al momento en el móvil y se sube sola con conexión.
+    val convertRepo = remember(context) { cat.ruteta.phone.data.routing.RutaConvertidaRepository(context) }
+    var showConvert by remember { mutableStateOf(false) }
+    var avisoConvertir by remember { mutableStateOf<String?>(null) }
 
     var current by remember(activity.id) { mutableStateOf(activity) }
     var showMenu by remember { mutableStateOf(false) }
@@ -993,6 +997,13 @@ fun ProfileActivitySummarySheet(
                 }
                 DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
                     DropdownMenuItem(
+                        text = { Text("Convertir en ruta") },
+                        onClick = {
+                            showMenu = false
+                            showConvert = true
+                        },
+                    )
+                    DropdownMenuItem(
                         text = { Text("Canviar el nom") },
                         onClick = {
                             showMenu = false
@@ -1011,6 +1022,10 @@ fun ProfileActivitySummarySheet(
         },
         extraContentAboveSplits = {
             Column {
+                avisoConvertir?.let {
+                    Text(text = it, color = MaterialTheme.colorScheme.primary, fontSize = 14.sp)
+                    Spacer(Modifier.height(8.dp))
+                }
                 if (busy) {
                     Spacer(Modifier.height(8.dp))
                     CircularProgressIndicator(modifier = Modifier.fillMaxWidth())
@@ -1078,6 +1093,85 @@ fun ProfileActivitySummarySheet(
                 ) { Text("Esborrar", color = MaterialTheme.colorScheme.error) }
             },
             dismissButton = { TextButton(onClick = { showDelete = false }) { Text("Cancel·lar") } },
+        )
+    }
+
+    // «Convertir en ruta»: nombre, tipo (senderismo o caminar) y dificultad. Se guarda en el móvil
+    // sin necesidad de red y se sube a Azure cuando haya conexión, como privada.
+    if (showConvert) {
+        var routeTitle by remember { mutableStateOf(current.title.take(100)) }
+        var tipo by remember { mutableStateOf(cat.ruteta.phone.data.routing.RoutingProfile.FOOT_HIKING) }
+        var dificultad by remember { mutableStateOf(cat.ruteta.phone.data.routing.DificultadRuta.MODERADA) }
+        val valid = routeTitle.isNotBlank() && routeTitle.trim().length <= 100
+        AlertDialog(
+            onDismissRequest = { showConvert = false },
+            title = { Text("Convertir en ruta") },
+            text = {
+                Column {
+                    Text("Es crearà una ruta amb el recorregut d'aquesta activitat. Es desa al mòbil i es pujarà a Ruteta quan hi hagi connexió.")
+                    Spacer(Modifier.height(12.dp))
+                    OutlinedTextField(
+                        value = routeTitle,
+                        onValueChange = { routeTitle = it.take(100) },
+                        label = { Text("Nom de la ruta") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    Text("Tipus", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        cat.ruteta.phone.data.routing.RoutingProfile.entries
+                            .sortedBy { it != cat.ruteta.phone.data.routing.RoutingProfile.FOOT_HIKING }
+                            .forEach { opcion ->
+                                androidx.compose.material3.FilterChip(
+                                    selected = tipo == opcion,
+                                    onClick = { tipo = opcion },
+                                    label = { Text(opcion.label) },
+                                )
+                            }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Text("Dificultat", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        cat.ruteta.phone.data.routing.DificultadRuta.entries.forEach { opcion ->
+                            androidx.compose.material3.FilterChip(
+                                selected = dificultad == opcion,
+                                onClick = { dificultad = opcion },
+                                label = { Text(opcion.label) },
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = valid,
+                    onClick = {
+                        showConvert = false
+                        avisoConvertir = null
+                        action {
+                            val recorrido = try {
+                                trackRepo.puntos(current.id)
+                            } catch (e: ErrorFotos) {
+                                // No está en este móvil y no hay red para descargar el recorrido.
+                                if (e.codigo == "SIN_CONEXION") {
+                                    throw ErrorFotos(0, "SIN_CONEXION", "Aquesta activitat no està guardada en aquest mòbil i cal connexió per descarregar-ne el recorregut.")
+                                }
+                                throw e
+                            }
+                            convertRepo.convertir(
+                                titulo = routeTitle,
+                                tipo = tipo,
+                                dificultad = dificultad,
+                                puntos = recorrido,
+                                ascentMeters = current.ascentMeters.toDouble(),
+                            )
+                            avisoConvertir = "Ruta creada. La trobaràs a Perfil › Rutes. Es pujarà a Ruteta quan hi hagi connexió."
+                        }
+                    },
+                ) { Text("Convertir") }
+            },
+            dismissButton = { TextButton(onClick = { showConvert = false }) { Text("Cancel·lar") } },
         )
     }
 }
