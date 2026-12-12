@@ -446,7 +446,6 @@ fun ProfileScreen(
                     )
                 }
             }
-        }
 
         // Pestañas (Actividades / Rutas)
         item {
