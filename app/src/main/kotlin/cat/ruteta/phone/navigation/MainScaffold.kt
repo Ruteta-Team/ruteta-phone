@@ -43,6 +43,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -74,14 +76,14 @@ import kotlinx.coroutines.launch
 sealed class BottomBarScreen(val route: String, val title: String, val icon: ImageVector) {
     object Feed : BottomBarScreen("feed", "Inici", Icons.Default.Timeline)
     object Mapas : BottomBarScreen("mapas", "Mapa", Icons.Default.LocationOn)
-    object Grabar : BottomBarScreen("grabar", "Activitat nova", Icons.Default.RadioButtonChecked)
+    object Grabar : BottomBarScreen("grabar", "Activitat", Icons.Default.RadioButtonChecked)
     object Buscar : BottomBarScreen("buscar", "Biblioteca", Icons.Default.Search)
     object Perfil : BottomBarScreen("profile", "Perfil", Icons.Default.Person)
 }
 
 private fun hasPermission(context: android.content.Context, permission: String): Boolean =
     androidx.core.content.ContextCompat.checkSelfPermission(context, permission) ==
-        android.content.pm.PackageManager.PERMISSION_GRANTED
+            android.content.pm.PackageManager.PERMISSION_GRANTED
 
 @Composable
 fun MainScaffold(authViewModel: AuthViewModel = viewModel()) {
@@ -225,6 +227,10 @@ fun MainScaffold(authViewModel: AuthViewModel = viewModel()) {
                                 Text(
                                     text = screen.title,
                                     color = if (selected) activeColor else inactiveColor,
+                                    textAlign = TextAlign.Center,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    modifier = Modifier.wrapContentWidth(Alignment.CenterHorizontally, unbounded = true),
                                 )
                             },
                             selected = selected,
