@@ -42,3 +42,19 @@ hi havia a sota desapareix: ara es canvia des del menú.
 ## Tests
 
 `NombreRutaTest`: neteja del nom (espais, límit de 100 caràcters, nom buit).
+
+## Només a les rutes pròpies
+
+A Inici («Rutes a prop teu») i a la cerca, les rutes d'altres persones sortien amb
+l'etiqueta **Privada** i amb el ⋮. Causa: aquestes llistes fan servir la mateixa targeta
+que el Perfil (`UserRouteCard`), però creaven el `UserRouteItem` sense `isPublic` (per
+defecte `false`, d'aquí «Privada») i la targeta mostrava el menú sempre.
+
+Ara:
+
+- `UserRouteItem` té `isMine` (per defecte `false`) i les llistes hi passen `isPublic` i
+  `isMine` del detall que torna el servidor.
+- La targeta i el detall només mostren l'etiqueta Pública/Privada i el ⋮ si la ruta és teva.
+  Les rutes dels altres que surten a Inici o a la cerca sempre són públiques.
+- El diàleg «Canviar el nom» del Perfil ja no porta el « (Guardada)» que s'afegeix al títol
+  de la targeta.

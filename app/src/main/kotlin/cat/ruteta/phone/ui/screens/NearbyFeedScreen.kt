@@ -133,7 +133,8 @@ fun NearbyFeedRouteCard(route: NearbyFeedRoute, isDark: Boolean, onClick: () -> 
     val detail = route.detail
     UserRouteCard(
         route = UserRouteItem(detail.id, detail.title, detail.distance, detail.elevation,
-            detail.duration, detail.difficulty, detail.points),
+            detail.duration, detail.difficulty, detail.points,
+            isPublic = detail.isPublic, isMine = detail.isMine),
         isDark = isDark,
         onClick = onClick,
         coverPhotoUrl = route.coverPhotoUrl,
