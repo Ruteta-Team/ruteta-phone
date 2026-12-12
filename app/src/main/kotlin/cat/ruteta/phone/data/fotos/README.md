@@ -74,6 +74,16 @@ A la pantalla de gravació (`ActiveRecordingScreen`) hi ha el botó «Afegir way
 - **Les fotos no són públiques.** `CargadorFotos` les demana a l'API amb el token, amb el client autenticat. Les fotos de perfil de Google (adreces `https://`) es demanen amb un client sense token, perquè el token de Ruteta no surti mai cap a un altre lloc.
 - Cada foto es redueix en descodificar-la a la mida on es mostrarà: 300 píxels a les miniatures, 256 a l'avatar i 1920 al visor. Les fotos ja descarregades es guarden a memòria i al disc (l'API permet guardar-les un dia).
 
+## Foto de portada
+
+Cada ruta o activitat pot tenir com a portada una de les fotos dels seus waypoints, o cap.
+
+- **Triar-la:** al visor d'una foto (`SeccionPuntosInteres`, en tocar una miniatura) hi ha una estrella. Si es toca, la foto passa a ser la portada; si es torna a tocar, es treu. A les miniatures, la portada es marca amb una estrella groga. Si s'esborra la foto que era portada, la ruta o activitat es queda sense portada.
+- **On es veu:** a la targeta de la ruta del perfil (`UserRouteCard`) i a la capçalera del detall de la ruta (`RouteDetailScreen`), amb `ui/components/PortadaRuta.kt`. Primer es veu el mapa amb el traçat. Si es llisca cap a l'esquerra, apareix la foto de portada, i dos punts indiquen la pàgina. Sense portada, només es veu el mapa.
+- **On es desa:** `PortadaRepository.elegir()` la desa primer al mòbil (`Portadas`, a `SharedPreferences`), perquè la targeta la mostri de seguida, i després l'envia al backend amb `PUT` o `DELETE /api/v1/routes/{id}/cover` (o `/activities/{id}/cover`). El contracte proposat és a `data/waypoints/CONTRATO-foto-portada.md`.
+- **Si el backend encara no ho té:** respon 404 i la portada queda només al mòbil, sense mostrar cap error. Quan el backend retorni `coverPhotoUrl` a les rutes i activitats, l'app la recull en descarregar-les (`Portadas.desdeServidor`). Un `null` del servidor no esborra la portada local, perquè pot voler dir que el camp encara no existeix.
+- El mapa de la portada és un WebView. Una capa transparent per sobre fa que el lliscament arribi al `HorizontalPager` i el toc a la targeta.
+
 ## Foto de perfil
 
 `fotoPerfilUrl` ja porta la foto que s'ha de mostrar:

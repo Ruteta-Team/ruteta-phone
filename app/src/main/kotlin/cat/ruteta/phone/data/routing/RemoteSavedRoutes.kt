@@ -37,6 +37,8 @@ data class RemoteSavedRoute(
     val geometry: GeoJsonGeometryDto?,
     val waypoints: List<WaypointDto>?,
     val createdAt: String,
+    /** Foto de portada elegida («/api/v1/photos/31»), o null. Campo nuevo del contrato de portada. */
+    val coverPhotoUrl: String? = null,
 )
 
 internal fun <T> Response<T>.requireRouteBody(): T {
