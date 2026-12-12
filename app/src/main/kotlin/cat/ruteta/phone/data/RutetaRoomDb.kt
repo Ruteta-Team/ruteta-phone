@@ -25,8 +25,9 @@ import cat.ruteta.phone.data.waypoints.PendingWaypointEntity
         HeartRateSampleEntity::class,
         SavedRouteEntity::class,
         PendingWaypointEntity::class,
+        cat.ruteta.phone.data.routing.PendingRouteEntity::class,
     ],
-    version = 5,
+    version = 6,
     exportSchema = false
 )
 abstract class RutetaRoomDb : RoomDatabase() {
@@ -35,6 +36,7 @@ abstract class RutetaRoomDb : RoomDatabase() {
 
     /** Cola de waypoints marcados durante la grabación y pendientes de subir. */
     abstract fun pendingWaypointDao(): PendingWaypointDao
+    abstract fun pendingRouteDao(): cat.ruteta.phone.data.routing.PendingRouteDao
 
     companion object {
         internal val MIGRATION_1_2 = object : Migration(1, 2) {
@@ -118,6 +120,26 @@ abstract class RutetaRoomDb : RoomDatabase() {
             }
         }
 
+        /** Versión 6: cola de rutas convertidas desde una actividad (pending_routes). */
+        internal val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `pending_routes` (
+                        `clientId` TEXT NOT NULL,
+                        `localRouteId` TEXT NOT NULL,
+                        `requestJson` TEXT NOT NULL,
+                        `createdAt` INTEGER NOT NULL,
+                        `attempts` INTEGER NOT NULL,
+                        `lastError` TEXT,
+                        `failed` INTEGER NOT NULL,
+                        PRIMARY KEY(`clientId`)
+                    )
+                    """.trimIndent()
+                )
+            }
+        }
+
         @Volatile private var instance: RutetaRoomDb? = null
 
         fun get(context: Context): RutetaRoomDb =
@@ -126,7 +148,7 @@ abstract class RutetaRoomDb : RoomDatabase() {
                     context.applicationContext,
                     RutetaRoomDb::class.java,
                     "ruteta_room.db"
-                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
                     .fallbackToDestructiveMigration()
                     // Si se instala encima una versión más antigua de la app (por ejemplo, al
                     // cambiar a una rama sin la tabla de waypoints), Room no sabe bajar de versión

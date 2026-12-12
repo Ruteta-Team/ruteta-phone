@@ -37,9 +37,19 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
         val waypointsRetry = waypoints.uploadPending()
         // Las portadas que se eligieron sin conexión o que no llegaron al servidor.
         val coversRetry = portadas.enviarPendientes()
+        // Las rutas convertidas desde una actividad («Convertir en ruta»), guardadas sin conexión.
+        val routesRetry = RouteSyncQueue(
+            db.pendingRouteDao(),
+            db.savedRouteDao().comoRutasGuardadas(),
+            upload = cat.ruteta.phone.data.routing.RouteNetworkClient.create(session)::uploadRoute,
+            alSustituir = { localId, remoteId ->
+                // Si era la ruta marcada para hacer, se sigue marcando con su id nuevo.
+                if (session.rutaSeleccionadaId() == localId) session.guardarRutaSeleccionadaId(remoteId)
+            },
+        ).uploadPending()
         // Fotos de waypoints de grabaciones descartadas, que Room ya no tiene.
         WaypointRepository(applicationContext).limpiarFotosSueltas()
-        return if (activitiesRetry || waypointsRetry || coversRetry) Result.retry() else Result.success()
+        return if (activitiesRetry || waypointsRetry || coversRetry || routesRetry) Result.retry() else Result.success()
     }
 }
 
