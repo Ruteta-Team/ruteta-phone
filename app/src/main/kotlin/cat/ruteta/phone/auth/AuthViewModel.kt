@@ -11,7 +11,6 @@ import cat.ruteta.phone.auth.UsernameRules
 import cat.ruteta.phone.data.RutetaApi
 import cat.ruteta.phone.data.SesionStore
 import cat.ruteta.phone.data.UserProfile
-import cat.ruteta.phone.data.routing.SavedRouteRepository
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -129,7 +128,6 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
         _currentUser.value = null
         _uiState.update { AuthUiState() }
         viewModelScope.launch {
-            SavedRouteRepository.create(getApplication()).clearLocalRoutes()
             // Anula la sesión también en la API, para que el token guardado deje de valer.
             tokenRenovacion?.let { api.cerrarSesion(it) }
             sesiones.borrar()

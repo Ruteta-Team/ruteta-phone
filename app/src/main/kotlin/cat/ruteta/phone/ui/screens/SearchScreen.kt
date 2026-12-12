@@ -170,8 +170,7 @@ fun SearchScreen(
                 elevation = detail.elevation,
                 duration = detail.duration,
                 difficulty = detail.difficulty,
-                points = detail.points,
-                isPublic = detail.isPublic
+                points = detail.points
             )
         }
     }

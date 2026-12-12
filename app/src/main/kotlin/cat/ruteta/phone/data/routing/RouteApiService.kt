@@ -23,23 +23,6 @@ interface RouteApiService {
     @retrofit2.http.GET("api/v1/routes/{id}")
     suspend fun getRoute(@retrofit2.http.Path("id") id: Long): Response<RemoteSavedRoute>
 
-    @retrofit2.http.PATCH("api/v1/routes/{id}")
-    suspend fun updateRoute(
-        @retrofit2.http.Path("id") id: Long,
-        @Body request: RouteVisibilityRequest,
-    ): Response<RemoteSavedRoute>
-
-    @retrofit2.http.DELETE("api/v1/routes/{id}")
-    suspend fun deleteRoute(@retrofit2.http.Path("id") id: Long): Response<okhttp3.ResponseBody>
-
-    @retrofit2.http.GET("api/v1/routes/public")
-    suspend fun getPublicRoutes(
-        @retrofit2.http.Query("q") query: String? = null,
-        @retrofit2.http.Query("lat") latitude: Double? = null,
-        @retrofit2.http.Query("lng") longitude: Double? = null,
-        @retrofit2.http.Query("sort") sort: String? = null,
-    ): Response<List<PublicRoute>>
-
     @POST("api/v1/routes/preview") // Enviar al backend lista de puntos y perfil (a pie/senderismo)
     suspend fun previewRoute(
         @Body request: RoutePreviewRequest,

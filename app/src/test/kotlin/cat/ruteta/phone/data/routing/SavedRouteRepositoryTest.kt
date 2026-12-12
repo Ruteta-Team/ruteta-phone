@@ -81,29 +81,4 @@ class SavedRouteRepositoryTest {
         assertEquals(39.5637, detail.points[1].lat, 0.0001)
         assertEquals(2.6194, detail.points[1].lng, 0.0001)
     }
-
-    @Test
-    fun `una ruta nueva nace como privada (isPublic = false) y pasa a publica al actualizar su estado`() {
-        val detail = RouteDetail(
-            id = "test_private_1",
-            title = "Ruta privada",
-            distance = "5 km",
-            elevation = "100 m",
-            duration = "1h",
-            difficulty = "Fácil",
-            description = "Descripción",
-            points = listOf(LatLng(39.5696, 2.6502), LatLng(39.5750, 2.6580)),
-            elevationProfile = listOf(50f, 100f),
-            isPublic = false
-        )
-
-        val entity = detail.toEntity()
-        assertEquals(false, entity.isPublic)
-
-        val updatedEntity = entity.copy(isPublic = true)
-        assertEquals(true, updatedEntity.isPublic)
-
-        val convertedDetail = updatedEntity.toRouteDetail()
-        assertEquals(true, convertedDetail.isPublic)
-    }
 }

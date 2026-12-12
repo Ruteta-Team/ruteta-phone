@@ -26,7 +26,7 @@ import cat.ruteta.phone.data.waypoints.PendingWaypointEntity
         SavedRouteEntity::class,
         PendingWaypointEntity::class,
     ],
-    version = 5,
+    version = 4,
     exportSchema = false
 )
 abstract class RutetaRoomDb : RoomDatabase() {
@@ -110,14 +110,6 @@ abstract class RutetaRoomDb : RoomDatabase() {
             }
         }
 
-        /** Versión 5: en saved_routes, si la ruta es pública (isPublic) y si es del usuario (isMine). */
-        internal val MIGRATION_4_5 = object : Migration(4, 5) {
-            override fun migrate(db: SupportSQLiteDatabase) {
-                db.execSQL("ALTER TABLE `saved_routes` ADD COLUMN `isPublic` INTEGER NOT NULL DEFAULT 0")
-                db.execSQL("ALTER TABLE `saved_routes` ADD COLUMN `isMine` INTEGER NOT NULL DEFAULT 1")
-            }
-        }
-
         @Volatile private var instance: RutetaRoomDb? = null
 
         fun get(context: Context): RutetaRoomDb =
@@ -126,8 +118,7 @@ abstract class RutetaRoomDb : RoomDatabase() {
                     context.applicationContext,
                     RutetaRoomDb::class.java,
                     "ruteta_room.db"
-                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
-                    .fallbackToDestructiveMigration()
+                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
                     // Si se instala encima una versión más antigua de la app (por ejemplo, al
                     // cambiar a una rama sin la tabla de waypoints), Room no sabe bajar de versión
                     // y la app se cerraría. Así borra la base local y la vuelve a crear: solo se

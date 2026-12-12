@@ -71,68 +71,14 @@ class SavedRouteRepository(
     fun observeAllRouteDetails(): Flow<List<RouteDetail>> =
         dao.observeAllRoutes().map { list -> list.map { it.toRouteDetail() } }
 
-    /** Las rutas del usuario. Las públicas de otros que ha seguido también están en Room, pero no salen aquí. */
-    fun observeMyRouteDetails(): Flow<List<RouteDetail>> =
-        dao.observeAllRoutes().map { list -> list.filter { it.isMine }.map { it.toRouteDetail() } }
-
-    /** Rutas públicas. Con ubicación, de más cerca a más lejos; sin ella, de la más nueva a la más antigua. */
-    suspend fun searchPublicRoutes(query: String, location: cat.ruteta.phone.routes.LatLng?): List<PublicRoute> =
-        RouteNetworkClient.create(sesionStore)
-            .getPublicRoutes(query.trim().ifEmpty { null }, location?.lat, location?.lng)
-            .requireRouteBody()
-
-    /** Una ruta completa para enseñarla. No la guarda en Room: eso solo pasa si se inicia. */
-    suspend fun getRemoteRouteDetail(id: Long): RouteDetail {
-        val remote = RouteNetworkClient.create(sesionStore).getRoute(id).requireRouteBody()
-        Portadas.desdeServidor(PoiOwner.Route(remote.id), remote.coverPhotoUrl)
-        return remote.toSavedEntity().toRouteDetail()
-    }
-
-    /** Al cerrar sesión: las rutas de una cuenta no se pueden quedar a la vista de la siguiente. */
-    suspend fun clearLocalRoutes() = withContext(Dispatchers.IO) {
-        clearSelectedRoute()
-        dao.deleteAllRoutes()
-    }
-
     suspend fun getAllRoutes(): List<SavedRouteEntity> = withContext(Dispatchers.IO) {
         dao.getAllRoutes()
     }
 
     suspend fun deleteRoute(id: String) = withContext(Dispatchers.IO) {
-        PoiOwner.forRouteId(id)?.let { owner ->
-            runCatching {
-                val response = RouteNetworkClient.create(sesionStore).deleteRoute(owner.remoteId)
-                if (!response.isSuccessful && response.code() != 404) {
-                    throw retrofit2.HttpException(response)
-                }
-            }
-        }
         dao.deleteRoute(id)
         if (getSelectedRouteId() == id) {
             clearSelectedRoute()
-        }
-    }
-
-    suspend fun setRoutePublicStatus(id: String, isPublic: Boolean) = withContext(Dispatchers.IO) {
-        val now = System.currentTimeMillis()
-        val owner = PoiOwner.forRouteId(id)
-        if (owner != null) {
-            val remote = RouteNetworkClient.create(sesionStore)
-                .updateRoute(owner.remoteId, RouteVisibilityRequest(isPublic)).requireRouteBody()
-            dao.updateRoutePublicStatus(id, remote.isPublic, now)
-        } else {
-            val route = dao.getRoute(id) ?: throw IllegalArgumentException("Ruta no trobada")
-            if (isPublic) {
-                val remoteEntity = RouteNetworkClient.create(sesionStore)
-                    .uploadRoute(route.uploadRequest(roundTrip = false).copy(isPublic = true))
-                    .requireRouteBody().toSavedEntity()
-                dao.insertRoute(remoteEntity.copy(isPublic = true))
-                if (remoteEntity.id != id) {
-                    dao.deleteRoute(id)
-                }
-            } else {
-                dao.updateRoutePublicStatus(id, false, now)
-            }
         }
     }
 

@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -30,7 +29,6 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Place
-import androidx.compose.material.icons.filled.Public
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -41,10 +39,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -117,9 +113,6 @@ fun RouteDetailScreen(
         }
     }
 
-    var currentIsPublic by remember(route.id, route.isPublic) { mutableStateOf(route.isPublic) }
-    var changingVisibility by remember(route.id) { mutableStateOf(false) }
-
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -154,40 +147,32 @@ fun RouteDetailScreen(
                 }
             }
 
-            if (route.isMine) {
-                Box(
-                    modifier = Modifier
-                        .padding(16.dp)
-                        .size(44.dp)
-                        .clip(CircleShape)
-                        .background(accent)
-                        .align(Alignment.TopEnd),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    IconButton(onClick = {
-                        scope.launch {
-                            try {
-                                SavedRouteRepository.create(context).deleteRoute(route.id)
-                            } catch (e: kotlinx.coroutines.CancellationException) {
-                                throw e
-                            } catch (_: Exception) {
-                                android.widget.Toast.makeText(context, "No s'ha pogut eliminar la ruta. Torna-ho a provar.", android.widget.Toast.LENGTH_SHORT).show()
-                                return@launch
-                            }
-                            if (isMarked) {
-                                RouteSelectionManager.clear(context)
-                            }
-                            android.widget.Toast.makeText(context, "Ruta eliminada", android.widget.Toast.LENGTH_SHORT).show()
-                            onBack()
+            Box(
+                modifier = Modifier
+                    .padding(16.dp)
+                    .size(44.dp)
+                    .clip(CircleShape)
+                    .background(accent)
+                    .align(Alignment.TopEnd),
+                contentAlignment = Alignment.Center,
+            ) {
+                IconButton(onClick = {
+                    scope.launch {
+                        val repo = SavedRouteRepository.create(context)
+                        repo.deleteRoute(route.id)
+                        if (isMarked) {
+                            RouteSelectionManager.clear(context)
                         }
-                    }) {
-                        Icon(
-                            imageVector = Icons.Default.DeleteOutline,
-                            contentDescription = "Eliminar ruta",
-                            tint = Color.White,
-                            modifier = Modifier.size(22.dp),
-                        )
+                        android.widget.Toast.makeText(context, "Ruta eliminada", android.widget.Toast.LENGTH_SHORT).show()
+                        onBack()
                     }
+                }) {
+                    Icon(
+                        imageVector = Icons.Default.DeleteOutline,
+                        contentDescription = "Eliminar ruta",
+                        tint = Color.White,
+                        modifier = Modifier.size(22.dp),
+                    )
                 }
             }
         }
@@ -229,66 +214,6 @@ fun RouteDetailScreen(
                 MetricItem(title = stringResource(R.string.metric_distance), value = route.distance)
                 MetricItem(title = stringResource(R.string.metric_elevation), value = route.elevation)
                 MetricItem(title = stringResource(R.string.metric_estimated_time), value = route.duration)
-            }
-
-            Spacer(Modifier.height(16.dp))
-
-            // Visibilidad y botón de publicar ruta
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = "Visibilitat: ",
-                        fontSize = 14.sp,
-                        color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.7f),
-                    )
-                    Surface(
-                        shape = CircleShape,
-                        color = if (currentIsPublic) Color(0xFF4CAF50).copy(alpha = 0.15f) else Color.Gray.copy(alpha = 0.15f),
-                    ) {
-                        Text(
-                            text = if (currentIsPublic) "Pública" else "Privada",
-                            color = if (currentIsPublic) Color(0xFF2E7D32) else Color.Gray,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 12.sp,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                        )
-                    }
-                }
-
-                if (route.isMine && PoiOwner.forRouteId(route.id) != null) {
-                    OutlinedButton(
-                        enabled = !changingVisibility,
-                        onClick = {
-                            scope.launch {
-                                changingVisibility = true
-                                val nueva = !currentIsPublic
-                                val mensaje = try {
-                                    SavedRouteRepository.create(context).setRoutePublicStatus(route.id, nueva)
-                                    currentIsPublic = nueva
-                                    if (nueva) "Ruta publicada correctament!" else "La ruta torna a ser privada."
-                                } catch (e: kotlinx.coroutines.CancellationException) {
-                                    throw e
-                                } catch (_: Exception) {
-                                    "No s'ha pogut canviar la visibilitat. Torna-ho a provar."
-                                } finally {
-                                    changingVisibility = false
-                                }
-                                android.widget.Toast.makeText(context, mensaje, android.widget.Toast.LENGTH_SHORT).show()
-                            }
-                        },
-                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                        shape = CircleShape,
-                        border = BorderStroke(1.dp, accent),
-                    ) {
-                        Icon(Icons.Default.Public, contentDescription = null, tint = accent, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text(if (currentIsPublic) "Fer privada" else "Publicar ruta", color = accent, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                    }
-                }
             }
 
             Spacer(Modifier.height(24.dp))
@@ -334,11 +259,7 @@ fun RouteDetailScreen(
             // Solo las rutas guardadas en la API pueden tener puntos de interés; las de muestra no.
             PoiOwner.forRouteId(route.id)?.let { owner ->
                 Spacer(Modifier.height(24.dp))
-                SeccionPuntosInteres(
-                    owner = owner,
-                    posicionPorDefecto = route.points.firstOrNull(),
-                    puedeAnadir = route.isMine,
-                )
+                SeccionPuntosInteres(owner = owner, posicionPorDefecto = route.points.firstOrNull())
             }
         }
 
