@@ -107,7 +107,7 @@ class RouteViewModelTest {
     }
 
     @Test
-    fun `cambiar perfil a senderismo y activar roundTrip envia flags actualizados`() = runTest(testDispatcher) {
+    fun `cambiar perfil a senderismo envia el perfil actualizado`() = runTest(testDispatcher) {
         val fakeRepo = FakeRouteRepository()
         val viewModel = RouteViewModel(fakeRepo)
 
@@ -119,11 +119,6 @@ class RouteViewModelTest {
         advanceUntilIdle()
         assertEquals("foot-hiking", fakeRepo.requests.last().profile)
         assertFalse(fakeRepo.requests.last().roundTrip)
-
-        viewModel.toggleRoundTrip()
-        advanceUntilIdle()
-        assertTrue(viewModel.roundTrip.value)
-        assertTrue(fakeRepo.requests.last().roundTrip)
     }
 
     @Test

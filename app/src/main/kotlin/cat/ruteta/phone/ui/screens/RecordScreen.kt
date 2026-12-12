@@ -1,6 +1,21 @@
 package cat.ruteta.phone.ui.screens
 
 import android.content.res.Configuration
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -44,6 +59,7 @@ import cat.ruteta.phone.routes.RouteSelectionManager
 import cat.ruteta.phone.data.ActivityType
 import cat.ruteta.phone.ui.components.RunnerIcon
 import cat.ruteta.phone.ui.components.WalkerIcon
+import cat.ruteta.phone.ui.components.CyclistIcon
 import cat.ruteta.phone.ui.theme.DarkCardBorder
 import cat.ruteta.phone.ui.theme.DarkPurplePrimary
 import cat.ruteta.phone.ui.theme.LightCardBackground
@@ -112,7 +128,9 @@ private fun RecordPickerScreen(
     val isGpsAccurate = isTracking && lastLocation?.let(GpsTrackingManager::isAccurate) == true
     val gpsLabel = Fmt.gpsStatusLabel(trackingStatus, isTracking, accuracy, isGpsAccurate)
 
-    Box(
+    var expanded by rememberSaveable { mutableStateOf(false) }
+
+    BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
             .background(Color(0xFF101213)),
@@ -168,85 +186,100 @@ private fun RecordPickerScreen(
         Surface(
             modifier = Modifier
                 .fillMaxWidth()
-                .align(Alignment.BottomCenter),
+                .align(Alignment.BottomCenter)
+                .heightIn(max = (maxHeight - 80.dp).coerceAtLeast(56.dp)),
             shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
             color = panelBg,
             border = BorderStroke(1.5.dp, panelBorder),
         ) {
             Column(
-                modifier = Modifier.padding(top = 14.dp, bottom = 24.dp, start = 20.dp, end = 20.dp),
+                modifier = Modifier.padding(top = 8.dp, bottom = 8.dp, start = 20.dp, end = 20.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                // Barra tirador del panel
-                Box(
-                    modifier = Modifier
-                        .width(44.dp)
-                        .height(4.dp)
-                        .clip(CircleShape)
-                        .background(if (isDark) Color(0xFF383D43) else Color(0xFF111111)),
-                )
-
-                Spacer(modifier = Modifier.height(16.dp))
-
-                // Aviso si hay una ruta marcada para realizar con botón para quitar/desmarcar
-                markedRoute?.let { route ->
-                    val context = LocalContext.current
-                    Surface(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(16.dp),
-                        color = if (isDark) Color(0xFF23272A) else Color(0xFFF1F5F9),
-                        border = BorderStroke(1.dp, if (isDark) Color(0xFF383D43) else Color(0xFFCBD5E1)),
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 14.dp, vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = "Ruta guiada activa:",
-                                    fontSize = 11.sp,
-                                    color = if (isDark) Color.White.copy(alpha = 0.6f) else Color.Gray,
-                                )
-                                Text(
-                                    text = route.title,
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = if (isDark) DarkPurplePrimary else PurplePrimary,
-                                    maxLines = 1,
-                                )
-                            }
-                            Spacer(modifier = Modifier.width(8.dp))
-                            OutlinedButton(
-                                onClick = { RouteSelectionManager.clear(context) },
-                                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 2.dp),
+                AnimatedVisibility(
+                    visible = expanded,
+                    modifier = Modifier.weight(1f, fill = false),
+                    enter = expandVertically(expandFrom = Alignment.Bottom),
+                    exit = shrinkVertically(shrinkTowards = Alignment.Bottom),
+                ) {
+                    Column(Modifier.verticalScroll(rememberScrollState()).padding(vertical = 8.dp)) {
+                        // Aviso si hay una ruta marcada para realizar con botón para quitar/desmarcar
+                        markedRoute?.let { route ->
+                            val context = LocalContext.current
+                            Surface(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(16.dp),
+                                color = if (isDark) Color(0xFF23272A) else Color(0xFFF1F5F9),
+                                border = BorderStroke(1.dp, if (isDark) Color(0xFF383D43) else Color(0xFFCBD5E1)),
                             ) {
-                                Text("Treure mapa", color = Color(0xFFFF5252), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = "Ruta guiada activa:",
+                                            fontSize = 11.sp,
+                                            color = if (isDark) Color.White.copy(alpha = 0.6f) else Color.Gray,
+                                        )
+                                        Text(
+                                            text = route.title,
+                                            fontSize = 13.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = if (isDark) DarkPurplePrimary else PurplePrimary,
+                                            maxLines = 1,
+                                        )
+                                    }
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    OutlinedButton(
+                                        onClick = { RouteSelectionManager.clear(context) },
+                                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 2.dp),
+                                    ) {
+                                        Text("Treure mapa", color = Color(0xFFFF5252), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                    }
+                                }
                             }
+                            Spacer(modifier = Modifier.height(14.dp))
                         }
+
+                        ActivityRecordOptionCard(
+                            title = ActivityType.RUNNING.label,
+                            activityType = ActivityType.RUNNING,
+                            isDark = isDark,
+                            onClick = { onStartRecording(ActivityType.RUNNING) },
+                        )
+                        Spacer(modifier = Modifier.height(16.dp))
+                        ActivityRecordOptionCard(
+                            title = ActivityType.WALKING.label,
+                            activityType = ActivityType.WALKING,
+                            isDark = isDark,
+                            onClick = { onStartRecording(ActivityType.WALKING) },
+                        )
+                        Spacer(modifier = Modifier.height(16.dp))
+                        ActivityRecordOptionCard(
+                            title = ActivityType.CYCLING.label,
+                            activityType = ActivityType.CYCLING,
+                            isDark = isDark,
+                            onClick = { onStartRecording(ActivityType.CYCLING) },
+                        )
                     }
-                    Spacer(modifier = Modifier.height(14.dp))
                 }
-
-
-                ActivityRecordOptionCard(
-                    title = ActivityType.RUNNING.label,
-                    activityType = ActivityType.RUNNING,
-                    isDark = isDark,
-                    onClick = { onStartRecording(ActivityType.RUNNING) },
-                )
-
-                Spacer(modifier = Modifier.height(16.dp))
-
-
-                ActivityRecordOptionCard(
-                    title = ActivityType.WALKING.label,
-                    activityType = ActivityType.WALKING,
-                    isDark = isDark,
-                    onClick = { onStartRecording(ActivityType.WALKING) },
-                )
+                TextButton(
+                    onClick = { expanded = !expanded },
+                    modifier = Modifier.fillMaxWidth().semantics {
+                        stateDescription = if (expanded) "Expandit" else "Contret"
+                    },
+                ) {
+                    Text("Activitats", fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.width(8.dp))
+                    Icon(
+                        if (expanded) Icons.Default.ExpandMore else Icons.Default.ExpandLess,
+                        contentDescription = null,
+                    )
+                }
             }
         }
     }
@@ -286,8 +319,13 @@ fun ActivityRecordOptionCard(
                         tint = iconTint,
                         modifier = Modifier.size(36.dp),
                     )
-                } else {
+                } else if (activityType == ActivityType.RUNNING) {
                      RunnerIcon(
+                        tint = iconTint,
+                        modifier = Modifier.size(36.dp),
+                    )
+                } else {
+                    CyclistIcon(
                         tint = iconTint,
                         modifier = Modifier.size(36.dp),
                     )

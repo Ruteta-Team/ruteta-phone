@@ -27,3 +27,18 @@ Las pantallas que los muestran usan los componentes de `ui/components` (`Seccion
 | `RouteDetailScreen` | Debajo de la descripción, los puntos de interés de la ruta con sus fotos. Solo en las rutas guardadas en la API (`remote_<id>`). |
 | `ActivityPoisScreen` | Se abre al tocar una actividad en el perfil: título, fecha, métricas y sus puntos de interés con sus fotos. El menú ⋮ deja cambiarle el nombre y borrarla (ver [`data/activities/README.md`](../../data/activities/README.md)). |
 | `ProfileScreen` | El avatar muestra la foto de perfil. Al tocarlo se puede hacer una foto, elegirla de la galería o quitar la propia. El menú de configuración tiene «Editar el nom». |
+
+## Consentimiento de salud y frecuencia cardíaca
+
+Al iniciar sesión, `MainScaffold` consulta el consentimiento de salud del usuario. Si todavía no
+consta como respondido, muestra el diálogo `HealthConsentDialog`. «Acceptar i permetre» envía
+`PUT /api/v1/consentimientos/salud` con `otorgado = true`; «Ara no» lo envía con
+`otorgado = false`. La respuesta se recuerda localmente para no mostrar el diálogo inicial otra
+vez para ese usuario. El consentimiento se puede consultar y cambiar desde el menú de ajustes de
+`ProfileScreen`: si está desactivado se ofrece activarlo y si está activado se puede retirarlo;
+retirarlo informa de que se eliminarán las muestras de frecuencia cardíaca ya guardadas.
+
+La opción del perfil es el único control de consentimiento del servidor. `SyncWorker` no concede
+el permiso automáticamente antes de subir actividades de Wear OS: si el usuario selecciona «Ara
+no» o retira el consentimiento, el backend recibe ese estado y decide cómo tratar las muestras de
+pulso según su contrato.

@@ -50,7 +50,6 @@ import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.Hiking
 import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
@@ -136,7 +135,6 @@ fun MapScreen(
     val waypoints by routeViewModel.waypoints.collectAsStateWithLifecycle()
     val routeGeoJson by routeViewModel.routeGeoJson.collectAsStateWithLifecycle()
     val profile by routeViewModel.profile.collectAsStateWithLifecycle()
-    val roundTrip by routeViewModel.roundTrip.collectAsStateWithLifecycle()
     val metrics by routeViewModel.metrics.collectAsStateWithLifecycle()
     val isLoading by routeViewModel.isLoading.collectAsStateWithLifecycle()
     val errorMessage by routeViewModel.errorMessage.collectAsStateWithLifecycle()
@@ -150,7 +148,7 @@ fun MapScreen(
     var showSaveDialog by remember { mutableStateOf(false) }
     var customRouteTitle by remember { mutableStateOf("") }
 
-    LaunchedEffect(waypoints, profile, roundTrip) {
+    LaunchedEffect(waypoints, profile) {
         isSavedLocally = false
     }
 
@@ -201,7 +199,7 @@ fun MapScreen(
                         geoJsonGeometry = currentGeoJson,
                         waypointsJson = com.google.gson.Gson().toJson(waypointsList)
                     )
-                    repo.uploadRoute(entity, roundTrip = roundTrip)
+                    repo.uploadRoute(entity)
                     
                     isSavedLocally = true
                     android.widget.Toast.makeText(context, "Ruta guardada al compte i disponible al telèfon.", android.widget.Toast.LENGTH_LONG).show()
@@ -535,9 +533,7 @@ fun MapScreen(
                     Spacer(modifier = Modifier.height(8.dp))
                     RouteOptionsChipRow(
                         profile = profile,
-                        roundTrip = roundTrip,
                         onProfileSelected = routeViewModel::setProfile,
-                        onToggleRoundTrip = routeViewModel::toggleRoundTrip,
                     )
                 }
             }
@@ -584,7 +580,6 @@ fun MapScreen(
                 Spacer(modifier = Modifier.height(10.dp))
                 RoutePlanningCard(
                     waypointCount = waypoints.size,
-                    roundTrip = roundTrip,
                     metrics = metrics,
                     isLoading = isLoading,
                     errorMessage = errorMessage,
@@ -636,9 +631,7 @@ fun MapScreen(
 @Composable
 private fun RouteOptionsChipRow(
     profile: RoutingProfile,
-    roundTrip: Boolean,
     onProfileSelected: (RoutingProfile) -> Unit,
-    onToggleRoundTrip: () -> Unit,
 ) {
     Row(
         modifier = Modifier
@@ -682,28 +675,12 @@ private fun RouteOptionsChipRow(
             colors = chipColors,
             shape = RoundedCornerShape(50),
         )
-
-        FilterChip(
-            selected = roundTrip,
-            onClick = onToggleRoundTrip,
-            label = { Text("Ruta circular", fontSize = 12.sp) },
-            leadingIcon = {
-                Icon(
-                    imageVector = Icons.Default.Repeat,
-                    contentDescription = null,
-                    modifier = Modifier.size(16.dp),
-                )
-            },
-            colors = chipColors,
-            shape = RoundedCornerShape(50),
-        )
     }
 }
 
 @Composable
 private fun RoutePlanningCard(
     waypointCount: Int,
-    roundTrip: Boolean,
     metrics: RouteMetrics?,
     isLoading: Boolean,
     errorMessage: String?,
