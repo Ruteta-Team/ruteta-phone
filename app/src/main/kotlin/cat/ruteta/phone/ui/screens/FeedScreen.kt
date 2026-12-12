@@ -84,35 +84,35 @@ data class FeedPostItem(
 
 val sampleFeedPosts: List<FeedPostItem>
     get() = listOf(
-    FeedPostItem(
-        id = "1",
-        authorName = "Xesc Ferrer",
-        authorInitials = "XF",
-        timeAgo = Fmt.activityDate(java.time.LocalDate.now().atTime(7, 12)
-            .atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()),
-        title = "Paseo por Son Moix",
-        distance = "10,4 km",
-        pace = "5:14 /km",
-        duration = "54:31",
-        likesCount = 24,
-        commentsCount = 5,
-        activityType = ActivityType.WALKING,
-    ),
-    FeedPostItem(
-        id = "2",
-        authorName = "Maria Coll",
-        authorInitials = "MC",
-        timeAgo = Fmt.activityDate(java.time.LocalDate.now().minusDays(1).atTime(18, 45)
-            .atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()),
-        title = "Caminata Serra de Tramuntana",
-        distance = "18,2 km",
-        pace = "6:05 /km",
-        duration = "1:48:12",
-        likesCount = 42,
-        commentsCount = 11,
-        activityType = ActivityType.WALKING,
-    ),
-)
+        FeedPostItem(
+            id = "1",
+            authorName = "Xesc Ferrer",
+            authorInitials = "XF",
+            timeAgo = Fmt.activityDate(java.time.LocalDate.now().atTime(7, 12)
+                .atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()),
+            title = "Paseo por Son Moix",
+            distance = "10,4 km",
+            pace = "5:14 /km",
+            duration = "54:31",
+            likesCount = 24,
+            commentsCount = 5,
+            activityType = ActivityType.WALKING,
+        ),
+        FeedPostItem(
+            id = "2",
+            authorName = "Maria Coll",
+            authorInitials = "MC",
+            timeAgo = Fmt.activityDate(java.time.LocalDate.now().minusDays(1).atTime(18, 45)
+                .atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()),
+            title = "Caminata Serra de Tramuntana",
+            distance = "18,2 km",
+            pace = "6:05 /km",
+            duration = "1:48:12",
+            likesCount = 42,
+            commentsCount = 11,
+            activityType = ActivityType.WALKING,
+        ),
+    )
 
 @Composable
 fun FeedScreen(
@@ -200,6 +200,8 @@ fun FeedPostCard(
     post: FeedPostItem,
     isDark: Boolean,
     onClick: () -> Unit = {},
+    // En el Perfil no hay Me gusta, comentarios ni compartir
+    showInteractions: Boolean = true,
 ) {
     val cardBg = if (isDark) DarkCardBackground else LightCardBackground
     val cardBorder = if (isDark) DarkCardBorder else LightCardBorder
@@ -300,79 +302,81 @@ fun FeedPostCard(
             // Previsualización interactiva/estilo mapa
             FeedMapSnippet(routeColor = routeColor)
 
-            Spacer(modifier = Modifier.height(14.dp))
+            if (showInteractions) {
+                Spacer(modifier = Modifier.height(14.dp))
 
-            // Botones de interacción (Me gusta, Comentarios, Compartir)
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    // Botón Me gusta
-                    Surface(
-                        onClick = {
-                            isLiked = !isLiked
-                            likesCount += if (isLiked) 1 else -1
-                        },
-                        shape = CircleShape,
-                        color = pillBg,
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
+                // Botones de interacción (Me gusta, Comentarios, Compartir)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        // Botón Me gusta
+                        Surface(
+                            onClick = {
+                                isLiked = !isLiked
+                                likesCount += if (isLiked) 1 else -1
+                            },
+                            shape = CircleShape,
+                            color = pillBg,
                         ) {
-                            Icon(
-                                imageVector = Icons.Default.ThumbUp,
-                                contentDescription = "Me gusta",
-                                tint = Color.White,
-                                modifier = Modifier.size(16.dp),
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = likesCount.toString(),
-                                color = Color.White,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 14.sp,
-                            )
+                            Row(
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.ThumbUp,
+                                    contentDescription = "Me gusta",
+                                    tint = Color.White,
+                                    modifier = Modifier.size(16.dp),
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = likesCount.toString(),
+                                    color = Color.White,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 14.sp,
+                                )
+                            }
+                        }
+
+                        // Botón Comentarios
+                        Surface(
+                            onClick = { },
+                            shape = CircleShape,
+                            color = pillBg,
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.ChatBubbleOutline,
+                                    contentDescription = "Comentarios",
+                                    tint = Color.White,
+                                    modifier = Modifier.size(16.dp),
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = post.commentsCount.toString(),
+                                    color = Color.White,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 14.sp,
+                                )
+                            }
                         }
                     }
 
-                    // Botón Comentarios
-                    Surface(
-                        onClick = { },
-                        shape = CircleShape,
-                        color = pillBg,
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.ChatBubbleOutline,
-                                contentDescription = "Comentarios",
-                                tint = Color.White,
-                                modifier = Modifier.size(16.dp),
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = post.commentsCount.toString(),
-                                color = Color.White,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 14.sp,
-                            )
-                        }
+                    // Botón Compartir
+                    IconButton(onClick = { }) {
+                        Icon(
+                            imageVector = Icons.Default.Share,
+                            contentDescription = "Compartir",
+                            tint = if (isDark) Color.White else pillBg,
+                            modifier = Modifier.size(20.dp),
+                        )
                     }
-                }
-
-                // Botón Compartir
-                IconButton(onClick = { }) {
-                    Icon(
-                        imageVector = Icons.Default.Share,
-                        contentDescription = "Compartir",
-                        tint = if (isDark) Color.White else pillBg,
-                        modifier = Modifier.size(20.dp),
-                    )
                 }
             }
         }
