@@ -68,6 +68,10 @@ import cat.ruteta.phone.routes.LatLng
 import cat.ruteta.phone.routes.toDetail
 import cat.ruteta.phone.ui.components.HealthConsentDialog
 import cat.ruteta.phone.ui.components.RouteMapSnippet
+import cat.ruteta.phone.ui.components.PortadaRuta
+import cat.ruteta.phone.data.fotos.PoiOwner
+import cat.ruteta.phone.data.fotos.Portadas
+import androidx.compose.runtime.collectAsState
 import cat.ruteta.phone.ui.theme.DarkCardBackground
 import cat.ruteta.phone.ui.theme.DarkCardBorder
 import cat.ruteta.phone.ui.theme.DarkPurplePrimary
@@ -774,6 +778,9 @@ fun UserRouteCard(
     val cardBorder = if (isDark) DarkCardBorder else LightCardBorder
     val routeColor = if (isDark) MapRouteDark else MapRouteLight
     val activeBg = if (isDark) DarkPurplePrimary else PurpleDarkPill
+    // Foto de portada de la ruta (solo las rutas guardadas en la API, «remote_<id>», pueden tener).
+    val portadas by Portadas.observe(LocalContext.current).collectAsState()
+    val urlPortada = PoiOwner.forRouteId(route.id)?.let { portadas[Portadas.clave(it)] }
 
     Card(
         onClick = onClick,
@@ -822,15 +829,14 @@ fun UserRouteCard(
 
             Spacer(modifier = Modifier.height(14.dp))
 
-            if (route.points.isNotEmpty()) {
-                RouteMapSnippet(
-                    points = route.points,
-                    routeColor = routeColor,
-                    modifier = Modifier.fillMaxWidth().height(150.dp),
-                )
-            } else {
-                FeedMapSnippet(routeColor = routeColor)
-            }
+            // Portada: mapa con el trazado y, deslizando, la foto de portada si se ha elegido.
+            PortadaRuta(
+                points = route.points,
+                routeColor = routeColor,
+                urlPortada = urlPortada,
+                modifier = Modifier.fillMaxWidth().height(150.dp),
+                sinTrazado = { FeedMapSnippet(routeColor = routeColor) },
+            )
 
             Spacer(modifier = Modifier.height(14.dp))
 
