@@ -51,6 +51,9 @@ import cat.ruteta.phone.record.RecordingSession
 import cat.ruteta.phone.data.ActivityType
 import cat.ruteta.phone.ui.components.WalkerIcon
 import cat.ruteta.phone.ui.components.RunnerIcon
+import cat.ruteta.phone.ui.components.CyclistIcon
+import cat.ruteta.phone.ui.components.BotonWaypoint
+import cat.ruteta.phone.recording.ActivityRecorder
 import cat.ruteta.phone.ui.theme.DarkCardBorder
 import cat.ruteta.phone.ui.theme.LightCardBackground
 import cat.ruteta.phone.ui.theme.LightCardBorder
@@ -69,6 +72,8 @@ fun ActiveRecordingScreen(
     onFinish: () -> Unit = {},
 ) {
     var confirmFinish by remember { mutableStateOf(false) }
+    // Actividad que se está grabando, para asociarle los waypoints.
+    val activityId by ActivityRecorder.currentActivityId.collectAsStateWithLifecycle()
 
     val seconds = session.elapsedMs / 1000
     val panelBg = if (isDark) Color(0xFF141618) else LightCardBackground
@@ -105,6 +110,8 @@ fun ActiveRecordingScreen(
                 ) {
                     if (session.type == ActivityType.RUNNING) {
                         RunnerIcon(tint = Color.White, modifier = Modifier.size(20.dp))
+                    } else if (session.type == ActivityType.CYCLING) {
+                        CyclistIcon(tint = Color.White, modifier = Modifier.size(20.dp))
                     } else {
                         WalkerIcon(tint = Color.White, modifier = Modifier.size(20.dp))
                     }
@@ -157,7 +164,13 @@ fun ActiveRecordingScreen(
                     LiveMetric(stringResource(R.string.metric_elevation), Fmt.elevation(session.elevationGain))
                 }
 
-                Spacer(Modifier.height(20.dp))
+                Spacer(Modifier.height(16.dp))
+
+                // Waypoint al estilo Wikiloc: disponible en cualquier tipo de actividad, tanto
+                // en marcha como en pausa. Se marca en la posición actual.
+                BotonWaypoint(activityId = activityId, accent = accent)
+
+                Spacer(Modifier.height(12.dp))
 
                 // Controles: en marcha solo PAUSAR; en pausa REANUDAR + FINALIZAR
                 if (!session.isPaused) {
