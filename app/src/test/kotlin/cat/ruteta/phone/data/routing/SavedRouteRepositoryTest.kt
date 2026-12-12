@@ -15,6 +15,9 @@ class SavedRouteRepositoryTest {
     fun `convierte RouteDetail a SavedRouteEntity y viceversa sin perder datos`() {
         val originalDetail = RouteDetail(
             id = "test_route_1",
+            distanceMeters = 8500.0,
+            ascentMeters = 350.0,
+            estimatedDurationSeconds = 8100L,
             title = "Ruta de prueba en Tramuntana",
             distance = "8.5 km",
             elevation = "350 m",
@@ -26,7 +29,7 @@ class SavedRouteRepositoryTest {
                 LatLng(39.7734, 2.7412),
                 LatLng(39.7662, 2.7155)
             ),
-            elevationProfile = listOf(100f, 250f, 350f, 100f)
+            elevationProfile = listOf(100f, 350f, 100f)
         )
 
         val entity = originalDetail.toEntity(profile = "foot-hiking")
@@ -36,6 +39,7 @@ class SavedRouteRepositoryTest {
         assertEquals(8500.0, entity.distanceMeters, 0.01)
         assertEquals(350.0, entity.ascentMeters, 0.01)
         assertEquals("foot-hiking", entity.profile)
+        assertEquals(8100L, entity.estimatedDurationSeconds)
         assertTrue(entity.geoJsonGeometry.contains("LineString"))
 
         val convertedDetail = entity.toRouteDetail()
@@ -47,7 +51,7 @@ class SavedRouteRepositoryTest {
         assertEquals(3, convertedDetail.points.size)
         assertEquals(39.7662, convertedDetail.points.first().lat, 0.0001)
         assertEquals(2.7155, convertedDetail.points.first().lng, 0.0001)
-        assertEquals(4, convertedDetail.elevationProfile.size)
+        assertEquals(originalDetail.elevationProfile, convertedDetail.elevationProfile)
     }
 
     @Test
@@ -86,6 +90,9 @@ class SavedRouteRepositoryTest {
     fun `una ruta nueva nace como privada (isPublic = false) y pasa a publica al actualizar su estado`() {
         val detail = RouteDetail(
             id = "test_private_1",
+            distanceMeters = 5000.0,
+            ascentMeters = 100.0,
+            estimatedDurationSeconds = 3600L,
             title = "Ruta privada",
             distance = "5 km",
             elevation = "100 m",

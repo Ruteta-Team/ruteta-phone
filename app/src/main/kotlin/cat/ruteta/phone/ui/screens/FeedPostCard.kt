@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -26,6 +27,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -39,6 +42,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import cat.ruteta.phone.data.ActivityType
+import cat.ruteta.phone.ui.components.PortadaRuta
 import cat.ruteta.phone.ui.components.RunnerIcon
 import cat.ruteta.phone.ui.components.WalkerIcon
 import cat.ruteta.phone.ui.theme.DarkCardBackground
@@ -51,8 +55,7 @@ import cat.ruteta.phone.ui.theme.MapRouteLight
 import cat.ruteta.phone.ui.theme.PurpleDarkPill
 import cat.ruteta.phone.ui.theme.PurplePrimary
 
-// Tarjeta de una actividad del Perfil. Se perdió de FeedScreen.kt en el merge del PR 59
-// (el feed pasó a mostrar rutas cercanas), pero el Perfil la sigue usando para las actividades.
+// Tarjeta de una actividad del Perfil.
 @Composable
 fun FeedPostCard(
     post: FeedPostItem,
@@ -65,6 +68,26 @@ fun FeedPostCard(
     val cardBorder = if (isDark) DarkCardBorder else LightCardBorder
     val pillBg = if (isDark) DarkPurplePrimary else PurpleDarkPill
     val routeColor = if (isDark) MapRouteDark else MapRouteLight
+
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val preview = androidx.compose.ui.platform.LocalInspectionMode.current
+    val tracks = remember(context) { cat.ruteta.phone.data.activities.ActivityTrackRepository(context.applicationContext) }
+    val covers by cat.ruteta.phone.data.fotos.Portadas.observe(context).collectAsState()
+    val cover = cat.ruteta.phone.data.fotos.Portadas.urlEn(covers, cat.ruteta.phone.data.fotos.PoiOwner.Activity(post.id))
+    var points by remember(post.id) { mutableStateOf<List<cat.ruteta.phone.routes.LatLng>>(emptyList()) }
+    var loading by remember(post.id) { mutableStateOf(!preview) }
+    var failed by remember(post.id) { mutableStateOf(false) }
+    var attempt by remember(post.id) { mutableIntStateOf(0) }
+    LaunchedEffect(post.id, attempt) {
+        if (preview) return@LaunchedEffect
+        loading = true
+        failed = false
+        try {
+            points = tracks.puntos(post.id).map { cat.ruteta.phone.routes.LatLng(it.latitude, it.longitude) }
+        } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+        catch (_: Exception) { failed = true }
+        finally { loading = false }
+    }
 
     var isLiked by remember { mutableStateOf(false) }
     var likesCount by remember { mutableIntStateOf(post.likesCount) }
@@ -157,9 +180,25 @@ fun FeedPostCard(
 
             Spacer(modifier = Modifier.height(14.dp))
 
-            // Previsualización interactiva/estilo mapa
-            FeedMapSnippet(routeColor = routeColor)
-
+            // Real activity track and optional cover; no route-detail navigation overlay.
+            PortadaRuta(
+                points = points,
+                routeColor = routeColor,
+                urlPortada = cover,
+                modifier = Modifier.fillMaxWidth().height(150.dp),
+                shape = RoundedCornerShape(16.dp),
+                sinTrazado = {
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        when {
+                            loading -> androidx.compose.material3.CircularProgressIndicator()
+                            failed -> androidx.compose.material3.TextButton(onClick = { attempt++ }) {
+                                Text("Tornar a carregar el mapa")
+                            }
+                            else -> Text("Sense traçat GPS")
+                        }
+                    }
+                },
+            )
             if (showInteractions) {
                 Spacer(modifier = Modifier.height(14.dp))
 

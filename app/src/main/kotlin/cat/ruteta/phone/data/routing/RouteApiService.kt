@@ -14,9 +14,6 @@ import retrofit2.http.POST
 import java.util.concurrent.TimeUnit
 
 interface RouteApiService {
-    @retrofit2.http.PATCH("api/v1/routes/{id}")
-    suspend fun visibility(@retrofit2.http.Path("id") id: Long, @Body request: RouteVisibilityRequest): Response<RemoteSavedRoute>
-
     @POST("api/v1/routes")
     suspend fun uploadRoute(@Body request: RouteUploadRequest): Response<RemoteSavedRoute>
 

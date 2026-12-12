@@ -66,7 +66,6 @@ import cat.ruteta.phone.data.routing.SavedRouteRepository
 import cat.ruteta.phone.ui.components.SeccionPuntosInteres
 import cat.ruteta.phone.routes.RouteDetail
 import cat.ruteta.phone.routes.RouteSelectionManager
-import cat.ruteta.phone.routes.generateElevationProfile
 import kotlinx.coroutines.launch
 import cat.ruteta.phone.routes.toDetail
 import cat.ruteta.phone.ui.components.RouteMapSnippet
@@ -110,13 +109,7 @@ fun RouteDetailScreen(
     val portadas by Portadas.observe(LocalContext.current).collectAsState()
     val urlPortada = PoiOwner.forRouteId(route.id)?.let { Portadas.urlEn(portadas, it) }
 
-    val elevationValues = remember(route) {
-        if (route.elevationProfile.size >= 2) route.elevationProfile
-        else {
-            val gain = route.elevation.filter { it.isDigit() }.toDoubleOrNull() ?: 50.0
-            generateElevationProfile(route.points, gain)
-        }
-    }
+    val elevationValues = route.elevationProfile.filter { it.isFinite() }
 
     var currentIsPublic by remember(route.id, route.isPublic) { mutableStateOf(route.isPublic) }
     // El nombre puede cambiar desde el menú ⋮ sin salir de la pantalla.
@@ -261,7 +254,8 @@ fun RouteDetailScreen(
                 color = MaterialTheme.colorScheme.onBackground,
             )
             Spacer(Modifier.height(10.dp))
-            ElevationProfile(
+            if (elevationValues.size < 2) Text("Sense dades d’altitud")
+            else ElevationProfile(
                 values = elevationValues,
                 lineColor = accent,
                 modifier = Modifier.fillMaxWidth().height(110.dp),

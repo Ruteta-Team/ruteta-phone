@@ -5,7 +5,6 @@ import cat.ruteta.phone.data.RutetaRoomDb
 import cat.ruteta.phone.data.SavedRouteEntity
 import cat.ruteta.phone.data.SesionStore
 import cat.ruteta.phone.ui.screens.UserRouteItem
-import cat.ruteta.phone.ui.util.Fmt
 import com.google.gson.Gson
 import com.google.gson.JsonParser
 import com.google.gson.reflect.TypeToken
@@ -17,9 +16,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.Locale
-import kotlin.math.PI
-import kotlin.math.cos
-import kotlin.math.sin
 
 data class LatLng(val lat: Double, val lng: Double)
 
@@ -37,6 +33,10 @@ data class RouteDetail(
     val elevationProfile: List<Float>,
     val isPublic: Boolean = false,
     val isMine: Boolean = true,
+    val distanceMeters: Double? = null,
+    val ascentMeters: Double? = null,
+    val estimatedDurationSeconds: Long? = null,
+    val sourceEntity: SavedRouteEntity? = null,
 )
 
 /**
@@ -82,12 +82,20 @@ object RouteSelectionManager {
     }
 }
 
-fun RouteDetail.toEntity(profile: String = "foot-walking"): SavedRouteEntity {
+fun RouteDetail.toEntity(profile: String = sourceEntity?.profile ?: "foot-walking"): SavedRouteEntity {
+    sourceEntity?.let { original ->
+        return original.copy(id = id, title = title,
+            description = if (description == original.description.orEmpty()) original.description else description,
+            isPublic = isPublic, isMine = isMine, profile = profile)
+    }
     val gson = Gson()
-    val distanceKm = Fmt.parseKm(distance)
-    val distanceMeters = distanceKm * 1000.0
-    val ascentMeters = elevation.filter { it.isDigit() }.toDoubleOrNull() ?: 0.0
-    val coords = points.map { listOf(it.lng, it.lat) }
+    val distanceMeters = requireNotNull(distanceMeters) { "Falta la distància numèrica de la ruta" }
+    val ascentMeters = requireNotNull(ascentMeters) { "Falta el desnivell numèric de la ruta" }
+    val durationSeconds = requireNotNull(estimatedDurationSeconds) { "Falta la durada numèrica de la ruta" }
+    val coords = points.mapIndexed { index, point ->
+        val altitude = elevationProfile.takeIf { it.size == points.size }?.get(index)?.takeIf { it.isFinite() }
+        if (altitude != null) listOf(point.lng, point.lat, altitude.toDouble()) else listOf(point.lng, point.lat)
+    }
     val geoJsonMap = mapOf(
         "type" to "Feature",
         "geometry" to mapOf(
@@ -110,7 +118,7 @@ fun RouteDetail.toEntity(profile: String = "foot-walking"): SavedRouteEntity {
         description = description,
         distanceMeters = distanceMeters,
         ascentMeters = ascentMeters,
-        estimatedDurationSeconds = 0L,
+        estimatedDurationSeconds = durationSeconds,
         difficulty = difficulty,
         profile = profile,
         geoJsonGeometry = geoJsonString,
@@ -142,19 +150,13 @@ fun SavedRouteEntity.toRouteDetail(): RouteDetail {
         }.getOrDefault(emptyList())
     }
 
-    val parsedElevProfile: List<Float> = runCatching {
-        if (elevationProfileJson.isNullOrBlank()) emptyList()
-        else {
-            val listType = object : TypeToken<List<Float>>() {}.type
-            gson.fromJson<List<Float>>(elevationProfileJson, listType) ?: emptyList()
-        }
+    // Only altitudes attached to actual geometry are trusted. Legacy profile JSON may be synthetic.
+    val elevProfile = runCatching {
+        val coords = JsonParser.parseString(geoJsonGeometry).asJsonObject
+            .getAsJsonObject("geometry").getAsJsonArray("coordinates")
+        val values = coords.map { it.asJsonArray.toList().getOrNull(2)?.asFloat }
+        if (values.size >= 2 && values.all { it != null && it.isFinite() }) values.filterNotNull() else emptyList()
     }.getOrDefault(emptyList())
-
-    val elevProfile = if (parsedElevProfile.size >= 2) {
-        parsedElevProfile
-    } else {
-        generateElevationProfile(pointsList, ascentMeters)
-    }
 
     val distKm = distanceMeters / 1000.0
     val distStr = if (distKm >= 1.0) String.format(Locale.ROOT, "%.1f km", distKm) else "${distanceMeters.toInt()} m"
@@ -171,73 +173,25 @@ fun SavedRouteEntity.toRouteDetail(): RouteDetail {
         points = pointsList,
         elevationProfile = elevProfile,
         isPublic = isPublic,
-        isMine = isMine
+        isMine = isMine,
+        distanceMeters = distanceMeters,
+        ascentMeters = ascentMeters,
+        estimatedDurationSeconds = estimatedDurationSeconds,
+        sourceEntity = this,
     )
 }
 
-/** Genera un perfil topográfico de elevación realista cuando el enrutador solo devuelve métricas 2D o para rutas anteriores. */
-fun generateElevationProfile(points: List<LatLng>, ascentMeters: Double, sampleCount: Int = 64): List<Float> {
-    if (points.isEmpty()) return emptyList()
-    val gain = ascentMeters.coerceAtLeast(20.0).toFloat()
-    val n = sampleCount.coerceAtLeast(24)
-    val firstPt = points.first()
-    val seed = ((Math.abs(firstPt.lat * 10000 + firstPt.lng * 10000)) % 1000).toInt()
-    val profile = ArrayList<Float>(n)
-
-    for (i in 0 until n) {
-        val x = i.toFloat() / (n - 1)
-        val phase1 = sin(PI.toFloat() * (x * 3f + seed * 0.01f))
-        val phase2 = cos(PI.toFloat() * (x * 7f + seed * 0.02f)) * 0.4f
-        val phase3 = sin(PI.toFloat() * (x * 13f)) * 0.2f
-        val trend = 0.5f + 0.5f * sin(PI.toFloat() * x - PI.toFloat() / 2f)
-
-        val rawElev = 35f + gain * (trend * 0.7f + phase1 * 0.25f + phase2 * 0.15f + phase3 * 0.08f)
-        profile.add(rawElev.coerceAtLeast(15f))
-    }
-    return profile
-}
-
-// ---------------------------------------------------------------------------------------------
-// DATOS DE EJEMPLO. UserRouteItem solo trae textos; mientras no haya backend con el trazado real
-// (GPX / lista de coordenadas) generamos un recorrido circular aproximado del mismo kilometraje.
-// Cuando tengas la geometría real, rellena `points` y `elevationProfile` y borra esto.
-// ---------------------------------------------------------------------------------------------
-
-private val SAMPLE_CENTERS = mapOf(
-    "sr_1" to LatLng(39.5760, 2.6200),
-    "sr_2" to LatLng(39.6700, 2.5750),
-    "sr_3" to LatLng(39.8300, 2.8000),
-    "route_1" to LatLng(39.5600, 2.5700),
-    "route_2" to LatLng(39.7100, 2.6200),
+/** Converts only available route data; missing geometry remains empty. */
+fun UserRouteItem.toDetail(): RouteDetail = originalDetail ?: RouteDetail(
+    id = id,
+    title = title,
+    distance = distance,
+    elevation = elevation,
+    duration = duration,
+    difficulty = difficulty,
+    description = "",
+    points = points,
+    elevationProfile = emptyList(),
+    isPublic = isPublic,
+    isMine = isMine,
 )
-private val DEFAULT_CENTER = LatLng(39.5696, 2.6502) // Palma
-
-fun UserRouteItem.toDetail(): RouteDetail {
-    val km = Fmt.parseKm(distance).coerceAtLeast(1.0)
-    val gain = elevation.filter { it.isDigit() }.toIntOrNull() ?: 100
-    val pts = if (points.isNotEmpty()) points else sampleLoop(SAMPLE_CENTERS[id] ?: DEFAULT_CENTER, km)
-    return RouteDetail(
-        id = id,
-        title = title,
-        distance = distance,
-        elevation = elevation,
-        duration = duration,
-        difficulty = difficulty,
-        description = "Ruta circular de dificultat ${difficulty.lowercase()}. " +
-            "Aquí pots escriure una descripció de la ruta.",
-        points = pts,
-        elevationProfile = generateElevationProfile(pts, gain.toDouble()),
-    )
-}
-
-private fun sampleLoop(center: LatLng, km: Double, n: Int = 72): List<LatLng> {
-    val radiusKm = km / (2 * PI) * 0.9
-    val pts = (0 until n).map { i ->
-        val t = 2 * PI * i / n
-        val r = radiusKm * (1 + 0.25 * sin(3 * t) + 0.12 * cos(5 * t))
-        val lat = center.lat + r * sin(t) / 110.574
-        val lng = center.lng + r * cos(t) / (111.320 * cos(Math.toRadians(center.lat)))
-        LatLng(lat, lng)
-    }
-    return pts + pts.first() // cerramos el circuito
-}

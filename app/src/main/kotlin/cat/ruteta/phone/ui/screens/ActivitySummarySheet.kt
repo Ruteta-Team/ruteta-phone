@@ -3,7 +3,6 @@ package cat.ruteta.phone.ui.screens
 import androidx.compose.ui.res.stringResource
 import cat.ruteta.phone.R
 
-import android.content.res.Configuration
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
@@ -60,15 +59,12 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import cat.ruteta.phone.record.ActivitySummary
-import cat.ruteta.phone.record.toSummary
 import kotlin.math.roundToInt
 import cat.ruteta.phone.data.ActivityType
 import cat.ruteta.phone.ui.components.WalkerIcon
-import cat.ruteta.phone.ui.components.RouteSketch
 import cat.ruteta.phone.ui.components.RunnerIcon
 import cat.ruteta.phone.ui.theme.DarkCardBackground
 import cat.ruteta.phone.ui.theme.DarkPurplePrimary
@@ -76,8 +72,6 @@ import cat.ruteta.phone.ui.theme.LightCardBackground
 import cat.ruteta.phone.ui.theme.MapRouteDark
 import cat.ruteta.phone.ui.theme.MapRouteLight
 import cat.ruteta.phone.ui.theme.PurpleDarkPill
-import cat.ruteta.phone.ui.theme.PurplePrimary
-import cat.ruteta.phone.ui.theme.RutetaTheme
 
 /**
  * Resumen de una actividad en una hoja inferior: al pulsar una tarjeta del Feed (o del Perfil)
@@ -93,6 +87,9 @@ fun ActivitySummarySheet(
     extraContentAboveSplits: (@Composable () -> Unit)? = null,
     // Acción a la derecha de la distancia (p. ej. el botón ▶ para volver a hacer la actividad).
     distanceAction: (@Composable () -> Unit)? = null,
+    mapLoading: Boolean = false,
+    mapFailed: Boolean = false,
+    onRetryMap: () -> Unit = {},
 ) {
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -105,6 +102,9 @@ fun ActivitySummarySheet(
             headerActions = headerActions,
             extraContentAboveSplits = extraContentAboveSplits,
             distanceAction = distanceAction,
+            mapLoading = mapLoading,
+            mapFailed = mapFailed,
+            onRetryMap = onRetryMap,
             modifier = Modifier
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp)
@@ -122,6 +122,9 @@ fun ActivitySummaryContent(
     headerActions: (@Composable () -> Unit)? = null,
     extraContentAboveSplits: (@Composable () -> Unit)? = null,
     distanceAction: (@Composable () -> Unit)? = null,
+    mapLoading: Boolean = false,
+    mapFailed: Boolean = false,
+    onRetryMap: () -> Unit = {},
 ) {
     val pillBg = if (isDark) DarkPurplePrimary else PurpleDarkPill
     val routeColor = if (isDark) MapRouteDark else MapRouteLight
@@ -160,15 +163,24 @@ fun ActivitySummaryContent(
 
         Spacer(Modifier.height(16.dp))
 
-        // Mapa: el trazado real si lo hay; si no, el mapa de muestra del Feed
+        // Mapa real amb el traçat de l'activitat, sense recorreguts de mostra.
         if (summary.points.size >= 2) {
-            RouteSketch(
+            cat.ruteta.phone.ui.components.RouteMapSnippet(
                 points = summary.points,
                 routeColor = routeColor,
                 modifier = Modifier.fillMaxWidth().height(170.dp),
             )
         } else {
-            FeedMapSnippet(routeColor = routeColor)
+            Box(
+                modifier = Modifier.fillMaxWidth().height(170.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                when {
+                    mapLoading -> androidx.compose.material3.CircularProgressIndicator()
+                    mapFailed -> androidx.compose.material3.TextButton(onClick = onRetryMap) { Text("Tornar a carregar el mapa") }
+                    else -> Text("Sense traçat GPS", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
         }
 
         Spacer(Modifier.height(20.dp))

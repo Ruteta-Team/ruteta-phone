@@ -130,25 +130,32 @@ class SavedRouteRepository(
         guardado
     }
 
-    suspend fun setRoutePublicStatus(id: String, isPublic: Boolean) = withContext(Dispatchers.IO) {
+    suspend fun setRoutePublicStatus(id: String, isPublic: Boolean): Boolean = withContext(Dispatchers.IO) {
         val now = System.currentTimeMillis()
         val owner = PoiOwner.forRouteId(id)
         if (owner != null) {
             val remote = RouteNetworkClient.create(sesionStore)
                 .updateRoute(owner.remoteId, RouteVisibilityRequest(isPublic)).requireRouteBody()
             dao.updateRoutePublicStatus(id, remote.isPublic, now)
+            remote.isPublic
         } else {
             val route = dao.getRoute(id) ?: throw IllegalArgumentException("Ruta no trobada")
             if (isPublic) {
                 val remoteEntity = RouteNetworkClient.create(sesionStore)
                     .uploadRoute(route.uploadRequest(roundTrip = false).copy(isPublic = true))
                     .requireRouteBody().toSavedEntity()
-                dao.insertRoute(remoteEntity.copy(isPublic = true))
+                dao.insertRoute(remoteEntity)
                 if (remoteEntity.id != id) {
+                    if (getSelectedRouteId() == id) {
+                        setSelectedRouteId(remoteEntity.id)
+                        RouteSelectionManager.select(remoteEntity.toRouteDetail())
+                    }
                     dao.deleteRoute(id)
                 }
+                remoteEntity.isPublic
             } else {
                 dao.updateRoutePublicStatus(id, false, now)
+                false
             }
         }
     }

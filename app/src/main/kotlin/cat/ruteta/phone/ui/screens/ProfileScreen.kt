@@ -124,6 +124,7 @@ data class UserRouteItem(
     /** Solo las rutas propias muestran la etiqueta Pública/Privada y el menú ⋮. Por defecto no:
      *  una tarjeta a la que no se le dice que la ruta es tuya no deja publicarla ni borrarla. */
     val isMine: Boolean = false,
+    val originalDetail: cat.ruteta.phone.routes.RouteDetail? = null,
 )
 
 @Composable
@@ -271,6 +272,7 @@ fun ProfileScreen(
                 points = detail.points,
                 isPublic = detail.isPublic,
                 isMine = detail.isMine,
+                originalDetail = detail,
             )
         }
     }
@@ -884,7 +886,11 @@ fun UserRouteCard(
                 routeColor = routeColor,
                 urlPortada = urlPortada,
                 modifier = Modifier.fillMaxWidth().height(150.dp),
-                sinTrazado = { FeedMapSnippet(routeColor = routeColor) },
+                sinTrazado = {
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Text("Sense traçat GPS", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                },
             )
 
             Spacer(modifier = Modifier.height(14.dp))
@@ -996,6 +1002,20 @@ fun ProfileActivitySummarySheet(
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
 
+    var trackPoints by remember(current.id) { mutableStateOf<List<LatLng>>(emptyList()) }
+    var trackLoading by remember(current.id) { mutableStateOf(true) }
+    var trackFailed by remember(current.id) { mutableStateOf(false) }
+    var trackAttempt by remember(current.id) { mutableStateOf(0) }
+    LaunchedEffect(current.id, trackAttempt) {
+        trackLoading = true
+        trackFailed = false
+        try {
+            trackPoints = trackRepo.puntos(current.id).map { LatLng(it.latitude, it.longitude) }
+        } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+        catch (_: Exception) { trackFailed = true }
+        finally { trackLoading = false }
+    }
+
     var dbHrSamples by remember(current.id) { mutableStateOf<List<Int>?>(null) }
     LaunchedEffect(current.id) {
         try {
@@ -1025,8 +1045,8 @@ fun ProfileActivitySummarySheet(
         }
     }
 
-    val summary = remember(current, authorName, dbHrSamples) {
-        val base = current.toSummary(authorName = authorName)
+    val summary = remember(current, authorName, dbHrSamples, trackPoints) {
+        val base = current.toSummary(authorName = authorName).copy(points = trackPoints)
         if (dbHrSamples != null) {
             val samples = dbHrSamples!!
             base.copy(
@@ -1061,6 +1081,9 @@ fun ProfileActivitySummarySheet(
         cat.ruteta.phone.routes.RouteSelectionManager.select(
             cat.ruteta.phone.routes.RouteDetail(
                 id = "activitat_${current.id}",
+                distanceMeters = current.distanceMeters.toDouble(),
+                ascentMeters = current.ascentMeters.toDouble(),
+                estimatedDurationSeconds = current.activeDurationSeconds,
                 title = current.title,
                 distance = Fmt.distanceKm(current.distanceMeters.toDouble()),
                 elevation = Fmt.elevation(current.ascentMeters.toDouble()),
@@ -1076,6 +1099,9 @@ fun ProfileActivitySummarySheet(
 
     ActivitySummarySheet(
         summary = summary,
+        mapLoading = trackLoading,
+        mapFailed = trackFailed,
+        onRetryMap = { trackAttempt++ },
         onDismiss = onDismiss,
         isDark = isDark,
         distanceAction = { RepetirActividadButton(onClick = { repetir() }, enabled = !busy) },

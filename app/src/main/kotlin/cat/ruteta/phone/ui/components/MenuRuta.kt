@@ -98,9 +98,9 @@ fun MenuRuta(
                         sinRed = "Cal connexió per canviar la visibilitat de la ruta.",
                         error = "No s'ha pogut canviar la visibilitat. Torna-ho a provar.",
                     ) {
-                        repo.setRoutePublicStatus(routeId, nueva)
-                        onPublicChanged(nueva)
-                        if (nueva) "Ruta publicada." else "La ruta ara és privada."
+                        val confirmed = repo.setRoutePublicStatus(routeId, nueva)
+                        onPublicChanged(confirmed)
+                        if (confirmed) "Ruta publicada." else "La ruta ara és privada."
                     }
                 },
             )
