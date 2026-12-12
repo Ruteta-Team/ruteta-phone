@@ -25,6 +25,7 @@ data class SavedRouteEntity(
     val waypointsJson: String? = null,
     val isDownloadedOffline: Boolean = true,
     val isPublic: Boolean = false,
+    val isMine: Boolean = true,
     val createdAt: Long = System.currentTimeMillis(),
     val updatedAt: Long = System.currentTimeMillis()
 )

@@ -76,6 +76,14 @@ class SavedRouteRepository(
     }
 
     suspend fun deleteRoute(id: String) = withContext(Dispatchers.IO) {
+        PoiOwner.forRouteId(id)?.let { owner ->
+            runCatching {
+                val response = RouteNetworkClient.create(sesionStore).deleteRoute(owner.remoteId)
+                if (!response.isSuccessful && response.code() != 404) {
+                    throw retrofit2.HttpException(response)
+                }
+            }
+        }
         dao.deleteRoute(id)
         if (getSelectedRouteId() == id) {
             clearSelectedRoute()
@@ -84,13 +92,23 @@ class SavedRouteRepository(
 
     suspend fun setRoutePublicStatus(id: String, isPublic: Boolean) = withContext(Dispatchers.IO) {
         val now = System.currentTimeMillis()
-        dao.updateRoutePublicStatus(id, isPublic, now)
-        val route = dao.getRoute(id)
-        if (route != null && isPublic) {
-            runCatching {
-                val remote = RouteNetworkClient.create(sesionStore)
-                    .uploadRoute(route.uploadRequest(roundTrip = false)).requireRouteBody().toSavedEntity()
-                saveRoute(remote.copy(isPublic = true))
+        val owner = PoiOwner.forRouteId(id)
+        if (owner != null) {
+            val remote = RouteNetworkClient.create(sesionStore)
+                .updateRoute(owner.remoteId, RouteVisibilityRequest(isPublic)).requireRouteBody()
+            dao.updateRoutePublicStatus(id, remote.isPublic, now)
+        } else {
+            val route = dao.getRoute(id) ?: throw IllegalArgumentException("Ruta no trobada")
+            if (isPublic) {
+                val remoteEntity = RouteNetworkClient.create(sesionStore)
+                    .uploadRoute(route.uploadRequest(roundTrip = false).copy(isPublic = true))
+                    .requireRouteBody().toSavedEntity()
+                dao.insertRoute(remoteEntity.copy(isPublic = true))
+                if (remoteEntity.id != id) {
+                    dao.deleteRoute(id)
+                }
+            } else {
+                dao.updateRoutePublicStatus(id, false, now)
             }
         }
     }

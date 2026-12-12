@@ -110,10 +110,11 @@ abstract class RutetaRoomDb : RoomDatabase() {
             }
         }
 
-        /** Versión 5: añade la columna isPublic (visibilidad de la ruta) a saved_routes. */
+        /** Versión 5: en saved_routes, si la ruta es pública (isPublic) y si es del usuario (isMine). */
         internal val MIGRATION_4_5 = object : Migration(4, 5) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE `saved_routes` ADD COLUMN `isPublic` INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE `saved_routes` ADD COLUMN `isMine` INTEGER NOT NULL DEFAULT 1")
             }
         }
 
@@ -126,6 +127,7 @@ abstract class RutetaRoomDb : RoomDatabase() {
                     RutetaRoomDb::class.java,
                     "ruteta_room.db"
                 ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+                    .fallbackToDestructiveMigration()
                     // Si se instala encima una versión más antigua de la app (por ejemplo, al
                     // cambiar a una rama sin la tabla de waypoints), Room no sabe bajar de versión
                     // y la app se cerraría. Así borra la base local y la vuelve a crear: solo se
