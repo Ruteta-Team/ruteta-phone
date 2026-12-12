@@ -23,6 +23,25 @@ data class RouteUploadRequest(
     val estimatedDurationSeconds: Long,
 )
 
+/** Publica una ruta (true) o la vuelve privada (false). */
+data class RouteVisibilityRequest(val isPublic: Boolean)
+
+/** Una ruta del catálogo: lo necesario para la tarjeta, sin el trazado. */
+data class PublicRoute(
+    val id: Long,
+    val title: String,
+    val difficulty: String,
+    val distanceMeters: Double,
+    val ascentMeters: Double,
+    val estimatedDurationSeconds: Long?,
+    /** A cuántos metros empieza, o null si no se ha enviado la ubicación. */
+    val distanceFromUserMeters: Double?,
+    val author: PublicRouteAuthor,
+    val isMine: Boolean,
+)
+
+data class PublicRouteAuthor(val username: String)
+
 data class RemoteSavedRoute(
     val id: Long,
     val clientId: String?,
@@ -37,6 +56,9 @@ data class RemoteSavedRoute(
     val geometry: GeoJsonGeometryDto?,
     val waypoints: List<WaypointDto>?,
     val createdAt: String,
+    val isPublic: Boolean = false,
+    /** Solo viene en el detalle, no en el listado. */
+    val isMine: Boolean = true,
     /** Foto de portada elegida («/api/v1/photos/31»), o null. Campo nuevo del contrato de portada. */
     val coverPhotoUrl: String? = null,
 )
@@ -71,6 +93,7 @@ internal fun SavedRouteEntity.uploadRequest(roundTrip: Boolean): RouteUploadRequ
         else -> "MODERADA"
     }
     return RouteUploadRequest(clientId, title, description, apiDifficulty, profile, roundTrip,
+        isPublic = isPublic,
         waypoints = waypoints, geometry = geometry, distanceMeters = distanceMeters,
         ascentMeters = ascentMeters, estimatedDurationSeconds = estimatedDurationSeconds)
 }
@@ -90,6 +113,8 @@ internal fun RemoteSavedRoute.toSavedEntity(): SavedRouteEntity {
         geoJsonGeometry = gson.toJson(mapOf("type" to "Feature", "geometry" to geometry)),
         waypointsJson = gson.toJson(waypoints),
         elevationProfileJson = gson.toJson(geometry.coordinates.mapNotNull { it.getOrNull(2) }),
+        isPublic = isPublic,
+        isMine = isMine,
         createdAt = Instant.parse(createdAt).toEpochMilli(),
     )
 }
