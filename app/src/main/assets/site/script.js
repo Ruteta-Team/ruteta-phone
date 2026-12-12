@@ -111,7 +111,10 @@ window.updateUserLocation = function(latitude, longitude, accuracy = 10, shouldF
         map.setView(latLng, 16);
     } else {
         userMarker.setLatLng(latLng);
-        if (shouldFly) {
+        if (followUser) {
+            // Seguimiento activo (grabando): la cámara va detrás del usuario.
+            panToUser(latLng);
+        } else if (shouldFly) {
             map.panTo(latLng);
         }
     }
@@ -130,6 +133,36 @@ window.updateUserLocation = function(latitude, longitude, accuracy = 10, shouldF
         fillOpacity: 0.15
     }).addTo(map);
 };
+
+// --- Seguimiento de la ubicación durante la grabación ---
+// Con followUser activo, cada posición nueva mueve el mapa para que el usuario siga a la vista.
+// Si el usuario arrastra el mapa con el dedo, el seguimiento se desactiva y se avisa a Android
+// (que muestra el botón de centrar). followBottomInset: alto en px CSS que tapa el panel
+// inferior de la pantalla; el usuario se coloca en el centro de la parte visible del mapa.
+let followUser = false;
+let followBottomInset = 0;
+
+function panToUser(latLng, animate = true) {
+    const point = map.project(latLng, map.getZoom()).add([0, followBottomInset / 2]);
+    map.panTo(map.unproject(point, map.getZoom()), { animate: animate });
+}
+
+window.setFollowUser = function(enabled, bottomInset = 0) {
+    followUser = !!enabled;
+    followBottomInset = bottomInset || 0;
+    if (followUser && userMarker) {
+        panToUser(userMarker.getLatLng(), false);
+    }
+};
+
+// 'dragstart' solo salta cuando es el usuario quien arrastra (no con panTo/setView).
+map.on('dragstart', () => {
+    if (!followUser) return;
+    followUser = false;
+    if (window.AndroidBridge && typeof window.AndroidBridge.onUserMovedMap === 'function') {
+        window.AndroidBridge.onUserMovedMap();
+    }
+});
 
 // Centrar en el usuario
 window.centerOnUser = function() {
