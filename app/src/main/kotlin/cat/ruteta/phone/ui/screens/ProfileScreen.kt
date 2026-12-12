@@ -62,6 +62,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import cat.ruteta.phone.R
 import cat.ruteta.phone.data.RutetaApi
 import cat.ruteta.phone.data.SesionStore
+import cat.ruteta.phone.data.ActivityType
 import cat.ruteta.phone.data.UserProfile
 import cat.ruteta.phone.data.activities.ActivityNetworkClient
 import cat.ruteta.phone.data.activities.RemoteProfileActivityRepository
@@ -119,6 +120,7 @@ data class UserRouteItem(
     val duration: String,
     val difficulty: String,
     val points: List<LatLng> = emptyList(),
+    val isPublic: Boolean = false,
 )
 
 @Composable
@@ -164,7 +166,7 @@ fun ProfileScreen(
             }
         }
     }
-    val savedRouteDetails by savedRepo.observeAllRouteDetails().collectAsStateWithLifecycle(initialValue = emptyList())
+    val savedRouteDetails by savedRepo.observeMyRouteDetails().collectAsStateWithLifecycle(initialValue = emptyList())
 
     val cardBg = if (isDark) DarkCardBackground else LightCardBackground
     val cardBorder = if (isDark) DarkCardBorder else LightCardBorder
@@ -263,7 +265,8 @@ fun ProfileScreen(
                 elevation = detail.elevation,
                 duration = detail.duration,
                 difficulty = detail.difficulty,
-                points = detail.points
+                points = detail.points,
+                isPublic = detail.isPublic
             )
         }
     }
@@ -286,159 +289,162 @@ fun ProfileScreen(
         .uppercase()
 
     Box(modifier = modifier.fillMaxSize()) {
-    LazyColumn(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-            .padding(horizontal = 20.dp, vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
-        // Cabecera Perfil
-        item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = "perfil.",
-                    fontSize = 32.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onBackground,
-                )
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.background)
+                .padding(horizontal = 20.dp, vertical = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            // Cabecera Perfil
+            item {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = "perfil.",
+                        fontSize = 32.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onBackground,
+                    )
 
-                Box {
-                    Box(
-                        modifier = Modifier
-                            .size(42.dp)
-                            .clip(CircleShape)
-                            .background(if (isDark) Color(0xFF23272A) else PurpleDarkPill)
-                            .clickable { showMenu = !showMenu },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Settings,
-                            contentDescription = "Configuración",
-                            tint = Color.White,
-                            modifier = Modifier.size(22.dp),
-                        )
-                    }
-
-                    DropdownMenu(
-                        expanded = showMenu,
-                        onDismissRequest = { showMenu = false },
-                    ) {
-                        DropdownMenuItem(
-                            text = { Text("Editar el nom") },
-                            onClick = {
-                                showMenu = false
-                                showNameDialog = true
-                            },
-                        )
-                        DropdownMenuItem(
-                            text = {
-                                Column {
-                                    Text("Dades de salut i pols")
-                                    Text(
-                                        text = when (healthConsentGranted) {
-                                            true -> "Activat"
-                                            false -> "Desactivat"
-                                            null -> "Comprovant…"
-                                        },
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = if (healthConsentGranted == true) MaterialTheme.colorScheme.primary
-                                        else MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                }
-                            },
-                            onClick = {
-                                showMenu = false
-                                if (healthConsentGranted == true) showRevokeHealthDialog = true
-                                else showHealthConsentDialog = true
-                            },
-                        )
-                        DropdownMenuItem(
-                            text = { Text("Tancar sessió", color = MaterialTheme.colorScheme.error) },
-                            onClick = {
-                                showMenu = false
-                                showLogoutDialog = true
-                            },
-                        )
-                    }
-                }
-            }
-        }
-
-        // Datos del Usuario
-        item {
-            Column {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    // Avatar: la foto de perfil si hay alguna y, si no, las iniciales.
                     Box {
                         Box(
                             modifier = Modifier
-                                .size(72.dp)
+                                .size(42.dp)
                                 .clip(CircleShape)
-                                .background(if (isDark) DarkPurplePrimary else PurplePrimary)
-                                .clickable(enabled = !profileBusy) { showAvatarMenu = true },
+                                .background(if (isDark) Color(0xFF23272A) else PurpleDarkPill)
+                                .clickable { showMenu = !showMenu },
                             contentAlignment = Alignment.Center,
                         ) {
-                            Text(
-                                text = initials.ifEmpty { "EA" },
-                                color = Color.White,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 24.sp,
+                            Icon(
+                                imageVector = Icons.Default.Settings,
+                                contentDescription = "Configuración",
+                                tint = Color.White,
+                                modifier = Modifier.size(22.dp),
                             )
-                            profilePhotoUrl?.let { url ->
-                                FotoRuteta(
-                                    url = url,
-                                    contentDescription = "Foto de perfil",
-                                    ladoMaximo = 256,
-                                    mostrarError = false,
-                                    modifier = Modifier.matchParentSize(),
-                                )
-                            }
-                            if (profileBusy) {
-                                CircularProgressIndicator(
-                                    color = Color.White,
-                                    strokeWidth = 2.dp,
-                                    modifier = Modifier.size(28.dp),
-                                )
-                            }
+                        }
+
+                        DropdownMenu(
+                            expanded = showMenu,
+                            onDismissRequest = { showMenu = false },
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text("Editar el nom") },
+                                onClick = {
+                                    showMenu = false
+                                    showNameDialog = true
+                                },
+                            )
+                            DropdownMenuItem(
+                                text = {
+                                    Column {
+                                        Text("Dades de salut i pols")
+                                        Text(
+                                            text = when (healthConsentGranted) {
+                                                true -> "Activat"
+                                                false -> "Desactivat"
+                                                null -> "Comprovant…"
+                                            },
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = if (healthConsentGranted == true) MaterialTheme.colorScheme.primary
+                                            else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                },
+                                onClick = {
+                                    showMenu = false
+                                    if (healthConsentGranted == true) showRevokeHealthDialog = true
+                                    else showHealthConsentDialog = true
+                                },
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Tancar sessió", color = MaterialTheme.colorScheme.error) },
+                                onClick = {
+                                    showMenu = false
+                                    showLogoutDialog = true
+                                },
+                            )
                         }
                     }
-                    Spacer(modifier = Modifier.width(16.dp))
-                    Column {
-                        Text(
-                            text = initials.ifEmpty { "" },
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 20.sp,
-                            color = MaterialTheme.colorScheme.onBackground,
-                        )
-                        Spacer(modifier = Modifier.height(2.dp))
-                        Text(
-                            text = username,
-                            fontSize = 15.sp,
-                            color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f),
-                        )
-                    }
-                }
-                profileError?.let { message ->
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text(text = message, color = MaterialTheme.colorScheme.error, fontSize = 14.sp)
                 }
             }
-        }
 
-        // Estadísticas principales
-        item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceAround,
-            ) {
-                StatItem(label = "Activitats", value = activities?.size?.let { if (it >= 500) "500+" else it.toString() } ?: "—")
-                StatItem(label = "Seguidors", value = "0")
-                StatItem(label = "Seguint", value = "0")
+            // Datos del Usuario
+            item {
+                Column {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        // Avatar: la foto de perfil si hay alguna y, si no, las iniciales.
+                        Box {
+                            Box(
+                                modifier = Modifier
+                                    .size(72.dp)
+                                    .clip(CircleShape)
+                                    .background(if (isDark) DarkPurplePrimary else PurplePrimary)
+                                    .clickable(enabled = !profileBusy) { showAvatarMenu = true },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    text = initials.ifEmpty { "EA" },
+                                    color = Color.White,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 24.sp,
+                                )
+                                profilePhotoUrl?.let { url ->
+                                    FotoRuteta(
+                                        url = url,
+                                        contentDescription = "Foto de perfil",
+                                        ladoMaximo = 256,
+                                        mostrarError = false,
+                                        modifier = Modifier.matchParentSize(),
+                                    )
+                                }
+                                if (profileBusy) {
+                                    CircularProgressIndicator(
+                                        color = Color.White,
+                                        strokeWidth = 2.dp,
+                                        modifier = Modifier.size(28.dp),
+                                    )
+                                }
+                            }
+                        }
+                        Spacer(modifier = Modifier.width(16.dp))
+                        Column {
+                            Text(
+                                text = name,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 20.sp,
+                                color = MaterialTheme.colorScheme.onBackground,
+                            )
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                text = username,
+                                fontSize = 15.sp,
+                                color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f),
+                            )
+                        }
+                    }
+                    profileError?.let { message ->
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(text = message, color = MaterialTheme.colorScheme.error, fontSize = 14.sp)
+                    }
+                }
+            }
+
+            // Estadísticas principales
+            item {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceAround,
+                ) {
+                    StatItem(label = "Activitats", value = activities?.size?.let { if (it >= 500) "500+" else it.toString() } ?: "—")
+                    StatItem(
+                        label = "Rutes",
+                        value = if (routeLoading || routeLoadError != null) "—" else allUserRoutes.size.toString(),
+                    )
+                }
             }
         }
 
@@ -522,25 +528,13 @@ fun ProfileScreen(
                             item { Text("Encara no tens cap activitat.") }
                         }
                         items(activityState.activities, key = { it.id }) { activity ->
-                            Card(modifier = Modifier.fillMaxWidth().clickable { openedActivity = activity }) {
-                                Column(
-                                    modifier = Modifier.padding(16.dp),
-                                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                                ) {
-                                    Text(activity.title, fontWeight = FontWeight.Bold)
-                                    Text(Fmt.activityDate(activity.startedAt))
-                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                        MetricColumn(stringResource(R.string.metric_distance), Fmt.distanceKm(activity.distanceMeters.toDouble()))
-                                        MetricColumn(stringResource(R.string.metric_time), Fmt.duration(activity.activeDurationSeconds))
-                                        MetricColumn(stringResource(R.string.metric_elevation), Fmt.elevation(activity.ascentMeters.toDouble()))
-                                    }
-                                }
-                                Text(
-                                    text = "Punts d'interès i fotos ›",
-                                    fontSize = 13.sp,
-                                    color = MaterialTheme.colorScheme.primary,
-                                )
-                            }
+                            // Misma tarjeta que en Inicio, pero sin Me gusta, comentarios ni compartir
+                            FeedPostCard(
+                                post = activity.toFeedPost(authorName = name, authorInitials = initials),
+                                isDark = isDark,
+                                onClick = { openedActivity = activity },
+                                showInteractions = false,
+                            )
                         }
                     }
                 }
@@ -578,22 +572,22 @@ fun ProfileScreen(
             )
         }
 
-    // Resumen de la actividad en hoja inferior (slide), por encima del perfil
-    openedActivity?.let { activity ->
-        ProfileActivitySummarySheet(
-            activity = activity,
-            authorName = name,
-            onDismiss = { openedActivity = null },
-            isDark = isDark,
-            // Tras renombrarla o borrarla se vuelve a pedir el listado, para que el perfil muestre
-            // lo mismo que la API.
-            onChanged = { activitiesViewModel?.loadActivities() },
-            onDeleted = {
-                openedActivity = null
-                activitiesViewModel?.loadActivities()
-            },
-        )
-    }
+        // Resumen de la actividad en hoja inferior (slide), por encima del perfil
+        openedActivity?.let { activity ->
+            ProfileActivitySummarySheet(
+                activity = activity,
+                authorName = name,
+                onDismiss = { openedActivity = null },
+                isDark = isDark,
+                // Tras renombrarla o borrarla se vuelve a pedir el listado, para que el perfil muestre
+                // lo mismo que la API.
+                onChanged = { activitiesViewModel?.loadActivities() },
+                onDeleted = {
+                    openedActivity = null
+                    activitiesViewModel?.loadActivities()
+                },
+            )
+        }
     }
 
     // Cambiar el nombre completo (el nombre de usuario no se puede cambiar)
@@ -810,17 +804,32 @@ fun UserRouteCard(
                     color = MaterialTheme.colorScheme.onBackground,
                     modifier = Modifier.weight(1f),
                 )
-                Surface(
-                    shape = CircleShape,
-                    color = activeBg.copy(alpha = 0.15f),
-                ) {
-                    Text(
-                        text = route.difficulty,
-                        color = activeBg,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 12.sp,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                    )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Surface(
+                        shape = CircleShape,
+                        color = if (route.isPublic) Color(0xFF4CAF50).copy(alpha = 0.15f) else Color.Gray.copy(alpha = 0.15f),
+                    ) {
+                        Text(
+                            text = if (route.isPublic) "Pública" else "Privada",
+                            color = if (route.isPublic) Color(0xFF2E7D32) else Color.Gray,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 11.sp,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Surface(
+                        shape = CircleShape,
+                        color = activeBg.copy(alpha = 0.15f),
+                    ) {
+                        Text(
+                            text = route.difficulty,
+                            color = activeBg,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 12.sp,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                        )
+                    }
                 }
             }
 
@@ -1085,3 +1094,18 @@ fun ProfileActivitySummarySheet(
     }
 }
 
+/** Actividad del Perfil con los datos que muestra la tarjeta de Inicio. */
+private fun RemoteActivitySummary.toFeedPost(authorName: String, authorInitials: String): FeedPostItem =
+    FeedPostItem(
+        id = id,
+        authorName = authorName,
+        authorInitials = authorInitials,
+        timeAgo = Fmt.activityDate(startedAt),
+        title = title,
+        distance = Fmt.distanceKm(distanceMeters.toDouble()),
+        pace = Fmt.paceFor(distanceMeters.toDouble(), activeDurationSeconds),
+        duration = Fmt.duration(activeDurationSeconds),
+        likesCount = 0,
+        commentsCount = 0,
+        activityType = ActivityType.fromStored(activityType) ?: ActivityType.RUNNING,
+    )

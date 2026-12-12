@@ -77,68 +77,6 @@ data class SearchUserItem(
     var isFollowing: Boolean = false,
 )
 
-val sampleUsers = listOf(
-    SearchUserItem(
-        id = "u1",
-        name = "Xesc Ferrer",
-        username = "@xesc_ferrer",
-        initials = "XF",
-        followers = "1.204",
-        activitiesCount = 248,
-    ),
-    SearchUserItem(
-        id = "u2",
-        name = "Maria Coll",
-        username = "@maria_coll",
-        initials = "MC",
-        followers = "890",
-        activitiesCount = 142,
-    ),
-    SearchUserItem(
-        id = "u3",
-        name = "Alejandro Rodríguez",
-        username = "@alex_rod",
-        initials = "AR",
-        followers = "2.410",
-        activitiesCount = 310,
-    ),
-    SearchUserItem(
-        id = "u4",
-        name = "Paula López",
-        username = "@paula_lopez",
-        initials = "PL",
-        followers = "530",
-        activitiesCount = 94,
-    ),
-)
-
-val sampleRoutes = listOf(
-    UserRouteItem(
-        id = "sr_1",
-        title = "Paseo por Son Moix",
-        distance = "10,4 km",
-        elevation = "+180 m",
-        duration = "54 min",
-        difficulty = "Fácil",
-    ),
-    UserRouteItem(
-        id = "sr_2",
-        title = "Subida a la Serra de Tramuntana",
-        distance = "18,2 km",
-        elevation = "+740 m",
-        duration = "2 h 10 min",
-        difficulty = "Difícil",
-    ),
-    UserRouteItem(
-        id = "sr_3",
-        title = "Vuelta al Torrent de Pareis",
-        distance = "12,0 km",
-        elevation = "+450 m",
-        duration = "3 h 00 min",
-        difficulty = "Moderada",
-    ),
-)
-
 @Composable
 fun SearchScreen(
     modifier: Modifier = Modifier,

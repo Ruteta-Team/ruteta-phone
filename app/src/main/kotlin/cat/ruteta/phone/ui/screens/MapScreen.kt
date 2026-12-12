@@ -116,6 +116,12 @@ fun MapScreen(
     showMarkedRoute: Boolean = false,
     // Seguir la ruta marcada mientras se graba: la línea se acorta al avanzar (RouteFollower).
     followMarkedRoute: Boolean = false,
+    // Seguir al usuario con la cámara (grabando). Si arrastra el mapa se llama a onUserMovedMap
+    // y quien llama decide cuándo volver a activarlo (botón de centrar).
+    followUserLocation: Boolean = false,
+    // Alto (dp) que tapa el panel inferior, para dejar al usuario en el centro de lo visible.
+    followBottomInsetDp: Int = 0,
+    onUserMovedMap: () -> Unit = {},
     // Usar un RouteViewModel con un repositorio simulado cuando estamos en vista previa de Compose (LocalInspectionMode)
     // para evitar la inicialización de RouteNetworkClient/OkHttpClient en el entorno Layoutlib del Preview.
     routeViewModel: RouteViewModel = if (LocalInspectionMode.current) {
@@ -309,6 +315,17 @@ fun MapScreen(
         }
     }
 
+    // Seguimiento de la ubicación: se activa/desactiva en el JS (window.setFollowUser).
+    val currentOnUserMovedMap by rememberUpdatedState(onUserMovedMap)
+    LaunchedEffect(followUserLocation, followBottomInsetDp, isMapLoaded) {
+        if (isMapLoaded) {
+            webViewRef?.evaluateJavascript(
+                "if (window.setFollowUser) { window.setFollowUser($followUserLocation, $followBottomInsetDp); }",
+                null,
+            )
+        }
+    }
+
     // Efecto reactivo: inyectar la ubicación al WebView en cuanto se recibe del GPS o el mapa termina de cargar
     LaunchedEffect(lastLocation, isMapLoaded) {
         lastLocation?.let { loc ->
@@ -455,6 +472,7 @@ fun MapScreen(
                                         Log.d("RutetaMap", "Waypoint $index removed via popup")
                                     }
                                 },
+                                onUserMovedMap = { currentOnUserMovedMap() },
                             ),
                             "AndroidBridge"
                         )
@@ -966,6 +984,8 @@ class MapJavaScriptBridge(
     private val onMapClicked: (Double, Double) -> Unit,
     private val onWaypointMoved: (Int, Double, Double) -> Unit,
     private val onWaypointRemoved: (Int) -> Unit,
+    // El usuario ha arrastrado el mapa con el dedo (deja de seguir su ubicación).
+    private val onUserMovedMap: () -> Unit = {},
 ) {
     private val mainHandler = android.os.Handler(android.os.Looper.getMainLooper())
 
@@ -987,6 +1007,13 @@ class MapJavaScriptBridge(
     fun onWaypointRemoved(index: Int) {
         mainHandler.post {
             onWaypointRemoved.invoke(index)
+        }
+    }
+
+    @JavascriptInterface
+    fun onUserMovedMap() {
+        mainHandler.post {
+            onUserMovedMap.invoke()
         }
     }
 }

@@ -10,21 +10,6 @@ import retrofit2.Response
 import java.net.SocketTimeoutException
 import java.net.UnknownHostException
 
-/**
- * RouteApiService con los métodos que estos tests no usan. Así cada test solo
- * implementa previewRoute aunque la interfaz crezca.
- */
-private abstract class FakeRouteApiService : RouteApiService {
-    override suspend fun uploadRoute(request: RouteUploadRequest): Response<RemoteSavedRoute> =
-        error("No se usa en estos tests")
-
-    override suspend fun getRoutes(): Response<List<RemoteSavedRoute>> =
-        error("No se usa en estos tests")
-
-    override suspend fun getRoute(id: Long): Response<RemoteSavedRoute> =
-        error("No se usa en estos tests")
-}
-
 class RemoteRouteRepositoryTest {
 
     private open class FakeRouteApiService : RouteApiService {
@@ -32,6 +17,9 @@ class RemoteRouteRepositoryTest {
         override suspend fun uploadRoute(request: RouteUploadRequest): Response<RemoteSavedRoute> = TODO()
         override suspend fun getRoutes(): Response<List<RemoteSavedRoute>> = TODO()
         override suspend fun getRoute(id: Long): Response<RemoteSavedRoute> = TODO()
+        override suspend fun updateRoute(id: Long, request: RouteVisibilityRequest): Response<RemoteSavedRoute> = TODO()
+        override suspend fun deleteRoute(id: Long): Response<okhttp3.ResponseBody> = TODO()
+        override suspend fun getPublicRoutes(query: String?, latitude: Double?, longitude: Double?, sort: String?): Response<List<PublicRoute>> = TODO()
         override suspend fun previewRoute(request: RoutePreviewRequest): Response<RoutePreviewResponse> = TODO()
     }
 

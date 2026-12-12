@@ -35,6 +35,8 @@ data class RouteDetail(
     val points: List<LatLng>,
     /** Altitud (metros) a lo largo del recorrido, para el perfil de elevación. */
     val elevationProfile: List<Float>,
+    val isPublic: Boolean = false,
+    val isMine: Boolean = true,
 )
 
 /**
@@ -114,7 +116,9 @@ fun RouteDetail.toEntity(profile: String = "foot-walking"): SavedRouteEntity {
         geoJsonGeometry = geoJsonString,
         elevationProfileJson = elevationJson,
         waypointsJson = waypointsJson,
-        isDownloadedOffline = true
+        isDownloadedOffline = true,
+        isPublic = isPublic,
+        isMine = isMine
     )
 }
 
@@ -165,7 +169,9 @@ fun SavedRouteEntity.toRouteDetail(): RouteDetail {
         difficulty = difficulty,
         description = description ?: "",
         points = pointsList,
-        elevationProfile = elevProfile
+        elevationProfile = elevProfile,
+        isPublic = isPublic,
+        isMine = isMine
     )
 }
 
