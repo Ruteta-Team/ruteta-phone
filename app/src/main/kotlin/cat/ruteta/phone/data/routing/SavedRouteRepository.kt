@@ -82,6 +82,19 @@ class SavedRouteRepository(
         }
     }
 
+    suspend fun setRoutePublicStatus(id: String, isPublic: Boolean) = withContext(Dispatchers.IO) {
+        val now = System.currentTimeMillis()
+        dao.updateRoutePublicStatus(id, isPublic, now)
+        val route = dao.getRoute(id)
+        if (route != null && isPublic) {
+            runCatching {
+                val remote = RouteNetworkClient.create(sesionStore)
+                    .uploadRoute(route.uploadRequest(roundTrip = false)).requireRouteBody().toSavedEntity()
+                saveRoute(remote.copy(isPublic = true))
+            }
+        }
+    }
+
     fun setSelectedRouteId(id: String?) {
         sesionStore.guardarRutaSeleccionadaId(id)
     }

@@ -119,6 +119,7 @@ data class UserRouteItem(
     val duration: String,
     val difficulty: String,
     val points: List<LatLng> = emptyList(),
+    val isPublic: Boolean = false,
 )
 
 @Composable
@@ -263,7 +264,8 @@ fun ProfileScreen(
                 elevation = detail.elevation,
                 duration = detail.duration,
                 difficulty = detail.difficulty,
-                points = detail.points
+                points = detail.points,
+                isPublic = detail.isPublic
             )
         }
     }
@@ -809,17 +811,32 @@ fun UserRouteCard(
                     color = MaterialTheme.colorScheme.onBackground,
                     modifier = Modifier.weight(1f),
                 )
-                Surface(
-                    shape = CircleShape,
-                    color = activeBg.copy(alpha = 0.15f),
-                ) {
-                    Text(
-                        text = route.difficulty,
-                        color = activeBg,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 12.sp,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                    )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Surface(
+                        shape = CircleShape,
+                        color = if (route.isPublic) Color(0xFF4CAF50).copy(alpha = 0.15f) else Color.Gray.copy(alpha = 0.15f),
+                    ) {
+                        Text(
+                            text = if (route.isPublic) "Pública" else "Privada",
+                            color = if (route.isPublic) Color(0xFF2E7D32) else Color.Gray,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 11.sp,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Surface(
+                        shape = CircleShape,
+                        color = activeBg.copy(alpha = 0.15f),
+                    ) {
+                        Text(
+                            text = route.difficulty,
+                            color = activeBg,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 12.sp,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                        )
+                    }
                 }
             }
 

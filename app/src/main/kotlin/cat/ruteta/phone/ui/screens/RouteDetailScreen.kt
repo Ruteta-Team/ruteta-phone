@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -29,6 +30,7 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Place
+import androidx.compose.material.icons.filled.Public
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -39,8 +41,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -112,6 +116,8 @@ fun RouteDetailScreen(
             generateElevationProfile(route.points, gain)
         }
     }
+
+    var currentIsPublic by remember(route.id, route.isPublic) { mutableStateOf(route.isPublic) }
 
     Column(
         modifier = modifier
@@ -214,6 +220,55 @@ fun RouteDetailScreen(
                 MetricItem(title = stringResource(R.string.metric_distance), value = route.distance)
                 MetricItem(title = stringResource(R.string.metric_elevation), value = route.elevation)
                 MetricItem(title = stringResource(R.string.metric_estimated_time), value = route.duration)
+            }
+
+            Spacer(Modifier.height(16.dp))
+
+            // Visibilidad y botón de publicar ruta
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = "Visibilitat: ",
+                        fontSize = 14.sp,
+                        color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.7f),
+                    )
+                    Surface(
+                        shape = CircleShape,
+                        color = if (currentIsPublic) Color(0xFF4CAF50).copy(alpha = 0.15f) else Color.Gray.copy(alpha = 0.15f),
+                    ) {
+                        Text(
+                            text = if (currentIsPublic) "Pública" else "Privada",
+                            color = if (currentIsPublic) Color(0xFF2E7D32) else Color.Gray,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 12.sp,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                        )
+                    }
+                }
+
+                if (!currentIsPublic) {
+                    OutlinedButton(
+                        onClick = {
+                            scope.launch {
+                                val repo = SavedRouteRepository.create(context)
+                                repo.setRoutePublicStatus(route.id, true)
+                                currentIsPublic = true
+                                android.widget.Toast.makeText(context, "Ruta publicada correctament!", android.widget.Toast.LENGTH_SHORT).show()
+                            }
+                        },
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                        shape = CircleShape,
+                        border = BorderStroke(1.dp, accent),
+                    ) {
+                        Icon(Icons.Default.Public, contentDescription = null, tint = accent, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Publicar ruta", color = accent, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                    }
+                }
             }
 
             Spacer(Modifier.height(24.dp))
