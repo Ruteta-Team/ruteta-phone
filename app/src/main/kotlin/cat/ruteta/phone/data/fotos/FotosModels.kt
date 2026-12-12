@@ -54,6 +54,12 @@ data class RemoteProfile(
     val esAdmin: Boolean,
 )
 
+/** Cuerpo de PUT /api/v1/routes/{id}/cover y PUT /api/v1/activities/{id}/cover. */
+data class CoverRequest(
+    /** Foto de uno de los waypoints de esa misma ruta o actividad. */
+    val photoId: Long,
+)
+
 /** Cuerpo de PATCH /api/v1/yo/perfil. */
 data class ProfileNameRequest(val nombreCompleto: String)
 

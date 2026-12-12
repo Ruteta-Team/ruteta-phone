@@ -26,6 +26,11 @@ import androidx.compose.material.icons.filled.AddAPhoto
 import androidx.compose.material.icons.filled.AddLocationAlt
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.StarBorder
+import androidx.compose.runtime.collectAsState
+import cat.ruteta.phone.data.fotos.PortadaRepository
+import cat.ruteta.phone.data.fotos.Portadas
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -84,6 +89,8 @@ private const val MAXIMO_FOTOS = 10
  * @param posicionPorDefecto dónde se pone un punto nuevo si no se puede saber la ubicación
  * actual (por ejemplo, el inicio de la ruta). Si es null, hace falta la ubicación.
  * @param puedeAnadir si el usuario puede añadir puntos (solo en sus rutas y actividades).
+ * @param puedeElegirPortada si el usuario puede marcar una foto como portada de la ruta o
+ * actividad (solo en las suyas). La portada se ve en la tarjeta de la ruta al deslizar el mapa.
  */
 @Composable
 fun SeccionPuntosInteres(
@@ -91,8 +98,13 @@ fun SeccionPuntosInteres(
     posicionPorDefecto: LatLng?,
     modifier: Modifier = Modifier,
     puedeAnadir: Boolean = true,
+    puedeElegirPortada: Boolean = puedeAnadir,
 ) {
     val context = LocalContext.current
+    // Portada actual de esta ruta o actividad (URL de la foto), para marcarla con una estrella.
+    val portadas by Portadas.observe(context).collectAsState()
+    val urlPortada = Portadas.urlEn(portadas, owner)
+    val portadaRepo = remember(context) { PortadaRepository(context.applicationContext) }
     val vistaPrevia = LocalInspectionMode.current
     val repo = remember(context) { PoiRepository(context.applicationContext) }
     val scope = rememberCoroutineScope()
@@ -158,7 +170,11 @@ fun SeccionPuntosInteres(
             val idPunto = puntoParaFoto
             puntoParaFoto = null
             if (idPunto != null) {
-                accion("Pujant la foto…") { repo.uploadPhoto(idPunto, uri) }
+                accion("Pujant la foto…") {
+                    val subida = repo.uploadPhoto(idPunto, uri)
+                    // Si la ruta o actividad aún no tiene portada, esta foto pasa a serlo.
+                    if (puedeElegirPortada) portadaRepo.primeraFoto(owner, subida)
+                }
             }
         },
     )
@@ -191,6 +207,7 @@ fun SeccionPuntosInteres(
                         onBorrar = { puntoParaBorrar = punto },
                         onAbrirFoto = { foto -> fotoAbierta = punto to foto },
                         ocupado = ocupado != null,
+                        urlPortada = urlPortada,
                     )
                 }
             }
@@ -245,7 +262,11 @@ fun SeccionPuntosInteres(
             confirmButton = {
                 TextButton(onClick = {
                     puntoParaBorrar = null
-                    accion("Esborrant el punt d'interès…") { repo.delete(punto.id) }
+                    accion("Esborrant el punt d'interès…") {
+                        repo.delete(punto.id)
+                        // Con el punto se borran sus fotos: si una era la portada, se quita.
+                        if (punto.photos.orEmpty().any { it.url == urlPortada }) portadaRepo.elegir(owner, null)
+                    }
                 }) { Text("Esborrar", color = MaterialTheme.colorScheme.error) }
             },
             dismissButton = { TextButton(onClick = { puntoParaBorrar = null }) { Text("Cancel·lar") } },
@@ -257,10 +278,24 @@ fun SeccionPuntosInteres(
             foto = foto,
             titulo = punto.name,
             puedeBorrar = punto.isMine,
+            esPortada = foto.url == urlPortada,
+            // La estrella solo sale a quien puede elegir la portada. Tocarla la pone o la quita.
+            onPortada = if (puedeElegirPortada) {
+                {
+                    val nueva = if (foto.url == urlPortada) null else foto
+                    portadaRepo.elegir(owner, nueva)
+                }
+            } else {
+                null
+            },
             onCerrar = { fotoAbierta = null },
             onBorrar = {
                 fotoAbierta = null
-                accion("Esborrant la foto…") { repo.deletePhoto(foto) }
+                accion("Esborrant la foto…") {
+                    repo.deletePhoto(foto)
+                    // Si era la portada, la ruta o actividad se queda sin portada.
+                    if (foto.url == urlPortada) portadaRepo.elegir(owner, null)
+                }
             },
         )
     }
@@ -273,6 +308,8 @@ private fun TarjetaPunto(
     onBorrar: () -> Unit,
     onAbrirFoto: (RemotePhoto) -> Unit,
     ocupado: Boolean,
+    /** URL de la foto de portada, para marcarla con una estrella; null si no hay portada. */
+    urlPortada: String? = null,
 ) {
     val fotos = punto.photos.orEmpty()
     Card(
@@ -311,15 +348,29 @@ private fun TarjetaPunto(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     fotos.forEach { foto ->
-                        FotoRuteta(
-                            url = foto.url,
-                            contentDescription = "Foto de ${punto.name}",
-                            ladoMaximo = 300,
-                            modifier = Modifier
-                                .size(84.dp)
-                                .clip(RoundedCornerShape(12.dp))
-                                .clickable { onAbrirFoto(foto) },
-                        )
+                        Box {
+                            FotoRuteta(
+                                url = foto.url,
+                                contentDescription = "Foto de ${punto.name}",
+                                ladoMaximo = 300,
+                                modifier = Modifier
+                                    .size(84.dp)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .clickable { onAbrirFoto(foto) },
+                            )
+                            // Estrella sobre la foto que es la portada.
+                            if (foto.url == urlPortada) {
+                                Icon(
+                                    imageVector = Icons.Default.Star,
+                                    contentDescription = "Portada",
+                                    tint = Color(0xFFFACC15),
+                                    modifier = Modifier
+                                        .align(Alignment.TopEnd)
+                                        .padding(4.dp)
+                                        .size(20.dp),
+                                )
+                            }
+                        }
                     }
                     if (punto.isMine && fotos.size < MAXIMO_FOTOS) {
                         Box(
@@ -403,6 +454,10 @@ private fun VisorFoto(
     puedeBorrar: Boolean,
     onCerrar: () -> Unit,
     onBorrar: () -> Unit,
+    /** Si esta foto es la portada (estrella llena) o no (estrella vacía). */
+    esPortada: Boolean = false,
+    /** Pone o quita la foto como portada; null si el usuario no puede elegir la portada. */
+    onPortada: (() -> Unit)? = null,
 ) {
     var confirmarBorrado by remember { mutableStateOf(false) }
 
@@ -428,9 +483,22 @@ private fun VisorFoto(
                 BotonRedondo(onClick = onCerrar) {
                     Icon(Icons.Default.Close, contentDescription = "Tancar", tint = Color.White)
                 }
-                if (puedeBorrar) {
-                    BotonRedondo(onClick = { confirmarBorrado = true }) {
-                        Icon(Icons.Default.DeleteOutline, contentDescription = "Esborrar la foto", tint = Color.White)
+                // Acciones a la derecha: portada y borrar.
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    // Estrella para marcar o desmarcar la foto como portada de la ruta o actividad.
+                    if (onPortada != null) {
+                        BotonRedondo(onClick = onPortada) {
+                            Icon(
+                                imageVector = if (esPortada) Icons.Default.Star else Icons.Default.StarBorder,
+                                contentDescription = if (esPortada) "Treure de portada" else "Posar de portada",
+                                tint = if (esPortada) Color(0xFFFACC15) else Color.White,
+                            )
+                        }
+                    }
+                    if (puedeBorrar) {
+                        BotonRedondo(onClick = { confirmarBorrado = true }) {
+                            Icon(Icons.Default.DeleteOutline, contentDescription = "Esborrar la foto", tint = Color.White)
+                        }
                     }
                 }
             }

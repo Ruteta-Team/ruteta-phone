@@ -4,6 +4,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import cat.ruteta.phone.data.activities.ProfileActivityRepository
 import cat.ruteta.phone.data.activities.RemoteActivitySummary
+import cat.ruteta.phone.data.fotos.PoiOwner
+import cat.ruteta.phone.data.fotos.Portadas
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -31,7 +33,10 @@ class ProfileActivitiesViewModel(
         loadJob = viewModelScope.launch {
             _state.value = ProfileActivitiesState.Loading
             try {
-                _state.value = ProfileActivitiesState.Loaded(repository.getActivities())
+                val activities = repository.getActivities()
+                // Si el servidor ya devuelve la portada de las actividades, se recuerda en el móvil.
+                activities.forEach { Portadas.desdeServidor(PoiOwner.Activity(it.id), it.coverPhotoUrl) }
+                _state.value = ProfileActivitiesState.Loaded(activities)
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
