@@ -34,7 +34,8 @@ internal fun CommunityProfileRouteCard(route: CommunityRoute, isDark: Boolean, o
         try {
             val detail = api.getRoute(route.id).requireRouteBody().toSavedEntity().toRouteDetail()
             item = UserRouteItem(detail.id, detail.title, detail.distance, detail.elevation,
-                detail.duration, detail.difficulty, detail.points)
+                detail.duration, detail.difficulty, detail.points,
+                isPublic = detail.isPublic, isMine = detail.isMine)
         } catch (e: CancellationException) { throw e }
         catch (_: Exception) { failed = true }
         finally { loading = false }

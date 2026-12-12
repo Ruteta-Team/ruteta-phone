@@ -222,29 +222,32 @@ fun RouteDetailScreen(
 
             Spacer(Modifier.height(16.dp))
 
-            // Visibilidad (se cambia desde el menú ⋮)
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = "Visibilitat: ",
-                        fontSize = 14.sp,
-                        color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.7f),
-                    )
-                    Surface(
-                        shape = CircleShape,
-                        color = if (currentIsPublic) Color(0xFF4CAF50).copy(alpha = 0.15f) else Color.Gray.copy(alpha = 0.15f),
-                    ) {
+            // Visibilidad (se cambia desde el menú ⋮). Solo en las rutas propias: las de otros
+            // que se ven en Inicio o en la búsqueda siempre son públicas.
+            if (route.isMine) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            text = if (currentIsPublic) "Pública" else "Privada",
-                            color = if (currentIsPublic) Color(0xFF2E7D32) else Color.Gray,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 12.sp,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                            text = "Visibilitat: ",
+                            fontSize = 14.sp,
+                            color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.7f),
                         )
+                        Surface(
+                            shape = CircleShape,
+                            color = if (currentIsPublic) Color(0xFF4CAF50).copy(alpha = 0.15f) else Color.Gray.copy(alpha = 0.15f),
+                        ) {
+                            Text(
+                                text = if (currentIsPublic) "Pública" else "Privada",
+                                color = if (currentIsPublic) Color(0xFF2E7D32) else Color.Gray,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 12.sp,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                            )
+                        }
                     }
                 }
             }
