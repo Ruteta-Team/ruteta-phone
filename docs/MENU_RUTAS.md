@@ -17,6 +17,18 @@ activitats. Surt a dos llocs:
 L'etiqueta **Pública / Privada** del detall es manté, però el botó gran de text que
 hi havia a sota desapareix: ara es canvia des del menú.
 
+## Un sol lloc per canviar la visibilitat
+
+Al detall de la ruta hi havia, a més del menú ⋮, un interruptor «Ruta pública»
+(`RouteVisibilityControl`, arribat amb el PR 59). Es treu perquè:
+
+- tornava a demanar la ruta al servidor pel seu compte i feia el PATCH sense actualitzar
+  Room, l'etiqueta Pública/Privada ni el menú ⋮, de manera que la pantalla mostrava dos
+  estats diferents;
+- no feia res amb les rutes que encara no són al servidor (`local_…`).
+
+Ara la visibilitat es canvia només des del ⋮ i l'etiqueta Pública/Privada en mostra l'estat.
+
 ## Detalls
 
 - `MenuRuta` (`ui/components/MenuRuta.kt`) és un sol component que fan servir les dues
@@ -42,3 +54,19 @@ hi havia a sota desapareix: ara es canvia des del menú.
 ## Tests
 
 `NombreRutaTest`: neteja del nom (espais, límit de 100 caràcters, nom buit).
+
+## Només a les rutes pròpies
+
+A Inici («Rutes a prop teu») i a la cerca, les rutes d'altres persones sortien amb
+l'etiqueta **Privada** i amb el ⋮. Causa: aquestes llistes fan servir la mateixa targeta
+que el Perfil (`UserRouteCard`), però creaven el `UserRouteItem` sense `isPublic` (per
+defecte `false`, d'aquí «Privada») i la targeta mostrava el menú sempre.
+
+Ara:
+
+- `UserRouteItem` té `isMine` (per defecte `false`) i les llistes hi passen `isPublic` i
+  `isMine` del detall que torna el servidor.
+- La targeta i el detall només mostren l'etiqueta Pública/Privada i el ⋮ si la ruta és teva.
+  Les rutes dels altres que surten a Inici o a la cerca sempre són públiques.
+- El diàleg «Canviar el nom» del Perfil ja no porta el « (Guardada)» que s'afegeix al títol
+  de la targeta.

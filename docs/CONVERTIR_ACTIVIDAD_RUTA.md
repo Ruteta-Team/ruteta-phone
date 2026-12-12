@@ -8,7 +8,7 @@ En el resumen de una actividad del Perfil, menú ⋮ › **«Convertir en ruta»
 - **Nom de la ruta**: por defecto, el título de la actividad (100 caracteres como máximo).
 - **Tipus**: *Senderisme* (`foot-hiking`, opción por defecto) o *Caminar* (`foot-walking`).
 - **Dificultat**: *Fàcil*, *Moderada* (por defecto) o *Difícil* (`FACIL`, `MODERADA`, `DIFICIL` en la API).
-- **Pública**: interruptor **apagado por defecto**. Una ruta sacada de una actividad dice por dónde se mueve el usuario, así que solo se publica si se marca.
+- **Visibilitat**: selector *Pública* / *Privada*, con el mismo estilo que Tipus y Dificultat; **Privada por defecto**. Una ruta sacada de una actividad dice por dónde se mueve el usuario, así que solo se publica si se marca.
 
 El ⋮ de la actividad tiene **Convertir en ruta**, **Canviar el nom** y **Esborrar**. Publicar o hacer privada la ruta ya creada se hace desde el ⋮ de la ruta (rama `feature/menu-rutas`).
 
@@ -60,7 +60,7 @@ Cada conversión tiene un UUID propio: convertir dos veces la misma actividad, p
 | `data/routing/RutaConvertidaRepository.kt` | Guarda la ruta local y la pone en cola |
 | `data/RutetaRoomDb.kt` | Versión 6 y `MIGRATION_5_6` |
 | `sync/RouteSyncQueue.kt`, `sync/SyncWorker.kt` | Subida con reintentos |
-| `ui/screens/ProfileScreen.kt` | Opción del menú ⋮, diálogo (con el interruptor «Pública») y aviso |
+| `ui/screens/ProfileScreen.kt` | Opción del menú ⋮, diálogo (con el selector «Visibilitat») y aviso |
 
 ## Pendiente
 

@@ -50,7 +50,7 @@ object RutaDesdeActividad {
      * @param clientId UUID nuevo de esta conversión. Es el id local («local_<clientId>») y el
      *   clientId de la subida, así que los reintentos no duplican la ruta en el servidor.
      * @param ascentMeters desnivel positivo de la actividad, calculado por el servidor.
-     * @param publica si la ruta se publica al subirla (interruptor «Pública», apagado por defecto).
+     * @param publica si la ruta se publica al subirla (selector «Visibilitat», Privada por defecto).
      */
     fun convertir(
         clientId: String,

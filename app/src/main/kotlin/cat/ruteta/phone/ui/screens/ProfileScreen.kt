@@ -121,6 +121,9 @@ data class UserRouteItem(
     val difficulty: String,
     val points: List<LatLng> = emptyList(),
     val isPublic: Boolean = false,
+    /** Solo las rutas propias muestran la etiqueta Pública/Privada y el menú ⋮. Por defecto no:
+     *  una tarjeta a la que no se le dice que la ruta es tuya no deja publicarla ni borrarla. */
+    val isMine: Boolean = false,
 )
 
 @Composable
@@ -266,7 +269,8 @@ fun ProfileScreen(
                 duration = detail.duration,
                 difficulty = detail.difficulty,
                 points = detail.points,
-                isPublic = detail.isPublic
+                isPublic = detail.isPublic,
+                isMine = detail.isMine,
             )
         }
     }
@@ -820,19 +824,22 @@ fun UserRouteCard(
                     modifier = Modifier.weight(1f),
                 )
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Surface(
-                        shape = CircleShape,
-                        color = if (route.isPublic) Color(0xFF4CAF50).copy(alpha = 0.15f) else Color.Gray.copy(alpha = 0.15f),
-                    ) {
-                        Text(
-                            text = if (route.isPublic) "Pública" else "Privada",
-                            color = if (route.isPublic) Color(0xFF2E7D32) else Color.Gray,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 11.sp,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                        )
+                    // Etiqueta de visibilidad, solo en las rutas propias.
+                    if (route.isMine) {
+                        Surface(
+                            shape = CircleShape,
+                            color = if (route.isPublic) Color(0xFF4CAF50).copy(alpha = 0.15f) else Color.Gray.copy(alpha = 0.15f),
+                        ) {
+                            Text(
+                                text = if (route.isPublic) "Pública" else "Privada",
+                                color = if (route.isPublic) Color(0xFF2E7D32) else Color.Gray,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 11.sp,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(6.dp))
                     }
-                    Spacer(modifier = Modifier.width(6.dp))
                     Surface(
                         shape = CircleShape,
                         color = activeBg.copy(alpha = 0.15f),
@@ -845,13 +852,16 @@ fun UserRouteCard(
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                         )
                     }
-                    // Menú ⋮ de la ruta (publicar o hacerla privada, cambiar el nombre, borrar).
-                    // La lista observa Room, así que los cambios se ven solos.
-                    cat.ruteta.phone.ui.components.MenuRuta(
-                        routeId = route.id,
-                        title = route.title,
-                        isPublic = route.isPublic,
-                    )
+                    // Menú ⋮ de la ruta (publicar o hacerla privada, cambiar el nombre, borrar), solo en
+                    // las rutas propias. La lista observa Room, así que los cambios se ven solos.
+                    if (route.isMine) {
+                        cat.ruteta.phone.ui.components.MenuRuta(
+                            routeId = route.id,
+                            // Sin el « (Guardada)» que el Perfil añade al título de la tarjeta.
+                            title = route.title.removeSuffix(" (Guardada)"),
+                            isPublic = route.isPublic,
+                        )
+                    }
                 }
             }
 
@@ -1223,19 +1233,16 @@ fun ProfileActivitySummarySheet(
                         }
                     }
                     Spacer(Modifier.height(8.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column(Modifier.weight(1f)) {
-                            Text("Pública", fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                            Text(
-                                if (publica) "Tothom la podrà veure i fer." else "Només la veuràs tu.",
-                                fontSize = 12.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    // Visibilitat: selector Pública / Privada, igual que Tipus y Dificultat. Privada por defecto.
+                    Text("Visibilitat", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(true to "Pública", false to "Privada").forEach { (valor, texto) ->
+                            androidx.compose.material3.FilterChip(
+                                selected = publica == valor,
+                                onClick = { publica = valor },
+                                label = { Text(texto) },
                             )
                         }
-                        androidx.compose.material3.Switch(checked = publica, onCheckedChange = { publica = it })
                     }
                 }
             },
