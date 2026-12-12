@@ -32,6 +32,13 @@ interface RouteApiService {
         @Body request: RouteVisibilityRequest,
     ): Response<RemoteSavedRoute>
 
+    /** Cambia el nombre de una ruta propia. Responde con la ruta completa. */
+    @retrofit2.http.PATCH("api/v1/routes/{id}")
+    suspend fun renameRoute(
+        @retrofit2.http.Path("id") id: Long,
+        @Body request: RouteTitleRequest,
+    ): Response<RemoteSavedRoute>
+
     @retrofit2.http.DELETE("api/v1/routes/{id}")
     suspend fun deleteRoute(@retrofit2.http.Path("id") id: Long): Response<okhttp3.ResponseBody>
 

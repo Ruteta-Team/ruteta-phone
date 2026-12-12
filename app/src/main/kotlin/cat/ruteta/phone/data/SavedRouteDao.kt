@@ -27,6 +27,9 @@ abstract class SavedRouteDao {
     @Query("DELETE FROM saved_routes WHERE id = :id")
     abstract suspend fun deleteRoute(id: String)
 
+    @Query("UPDATE saved_routes SET title = :title, updatedAt = :updatedAt WHERE id = :id")
+    abstract suspend fun updateRouteTitle(id: String, title: String, updatedAt: Long = System.currentTimeMillis())
+
     @Query("UPDATE saved_routes SET isPublic = :isPublic, updatedAt = :updatedAt WHERE id = :id")
     abstract suspend fun updateRoutePublicStatus(id: String, isPublic: Boolean, updatedAt: Long = System.currentTimeMillis())
 

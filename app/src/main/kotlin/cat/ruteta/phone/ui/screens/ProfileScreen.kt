@@ -845,6 +845,13 @@ fun UserRouteCard(
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                         )
                     }
+                    // Menú ⋮ de la ruta (publicar o hacerla privada, cambiar el nombre, borrar).
+                    // La lista observa Room, así que los cambios se ven solos.
+                    cat.ruteta.phone.ui.components.MenuRuta(
+                        routeId = route.id,
+                        title = route.title,
+                        isPublic = route.isPublic,
+                    )
                 }
             }
 

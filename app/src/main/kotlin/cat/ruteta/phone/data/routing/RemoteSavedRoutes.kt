@@ -26,6 +26,9 @@ data class RouteUploadRequest(
 /** Publica una ruta (true) o la vuelve privada (false). */
 data class RouteVisibilityRequest(val isPublic: Boolean)
 
+/** Cuerpo de PATCH /api/v1/routes/{id} para cambiar el nombre (1 a 100 caracteres). */
+data class RouteTitleRequest(val title: String)
+
 /** Una ruta del catálogo: lo necesario para la tarjeta, sin el trazado. */
 data class PublicRoute(
     val id: Long,
