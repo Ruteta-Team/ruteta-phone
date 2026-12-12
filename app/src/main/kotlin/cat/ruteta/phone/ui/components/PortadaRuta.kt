@@ -17,7 +17,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import cat.ruteta.phone.routes.LatLng
@@ -61,9 +60,6 @@ fun PortadaRuta(
             Box(Modifier.fillMaxSize()) {
                 if (pagina == 0) {
                     mapa()
-                    // Capa transparente por encima del mapa: el mapa es un WebView y se quedaría
-                    // los toques. Así el deslizamiento llega al pager y el toque a la tarjeta.
-                    Box(Modifier.fillMaxSize().pointerInput(Unit) {})
                 } else {
                     FotoRuteta(
                         url = urlPortada,

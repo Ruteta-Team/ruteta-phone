@@ -103,7 +103,7 @@ fun RouteDetailScreen(
     val routeColor = if (isDark) MapRouteDark else MapRouteLight
     // Foto de portada elegida entre las de los waypoints (solo rutas guardadas en la API).
     val portadas by Portadas.observe(LocalContext.current).collectAsState()
-    val urlPortada = PoiOwner.forRouteId(route.id)?.let { portadas[Portadas.clave(it)] }
+    val urlPortada = PoiOwner.forRouteId(route.id)?.let { Portadas.urlEn(portadas, it) }
 
     val elevationValues = remember(route) {
         if (route.elevationProfile.size >= 2) route.elevationProfile

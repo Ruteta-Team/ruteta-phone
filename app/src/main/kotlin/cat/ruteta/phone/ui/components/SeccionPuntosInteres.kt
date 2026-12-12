@@ -103,7 +103,7 @@ fun SeccionPuntosInteres(
     val context = LocalContext.current
     // Portada actual de esta ruta o actividad (URL de la foto), para marcarla con una estrella.
     val portadas by Portadas.observe(context).collectAsState()
-    val urlPortada = portadas[Portadas.clave(owner)]
+    val urlPortada = Portadas.urlEn(portadas, owner)
     val portadaRepo = remember(context) { PortadaRepository(context.applicationContext) }
     val vistaPrevia = LocalInspectionMode.current
     val repo = remember(context) { PoiRepository(context.applicationContext) }
@@ -125,6 +125,14 @@ fun SeccionPuntosInteres(
     var mostrarSelector by remember { mutableStateOf(false) }
     var puntoParaBorrar by remember { mutableStateOf<RemotePoi?>(null) }
     var fotoAbierta by remember { mutableStateOf<Pair<RemotePoi, RemotePhoto>?>(null) }
+
+    // Si la ruta o actividad tiene fotos y aún no se ha decidido la portada, la primera foto pasa
+    // a ser la portada (solo en el móvil). Se puede cambiar o quitar con la estrella.
+    LaunchedEffect(puntos, portadas) {
+        val lista = puntos ?: return@LaunchedEffect
+        if (!puedeElegirPortada || vistaPrevia || Portadas.decidida(portadas, owner)) return@LaunchedEffect
+        lista.flatMap { it.photos.orEmpty() }.firstOrNull()?.let { Portadas.guardarLocal(context, owner, it.url) }
+    }
 
     LaunchedEffect(owner, recargar) {
         if (vistaPrevia) {
