@@ -411,7 +411,6 @@ fun ProfileScreen(
                     Column {
                         Text(
                             text = initials.ifEmpty { "" },
-                            color = Color.White,
                             fontWeight = FontWeight.Bold,
                             fontSize = 20.sp,
                             color = MaterialTheme.colorScheme.onBackground,
@@ -441,15 +440,16 @@ fun ProfileScreen(
                 StatItem(label = "Seguidors", value = "0")
                 StatItem(label = "Seguint", value = "0")
             }
+        }
 
-            // Pestañas (Actividades / Rutas)
-            item {
-                ProfileTabsSegment(
-                    selectedTab = selectedTab,
-                    onTabSelected = { selectedTab = it },
-                    isDark = isDark,
-                )
-            }
+        // Pestañas (Actividades / Rutas)
+        item {
+            ProfileTabsSegment(
+                selectedTab = selectedTab,
+                onTabSelected = { selectedTab = it },
+                isDark = isDark,
+            )
+        }
 
             // Contenido según la pestaña seleccionada
             if (selectedTab == ProfileTabType.ACTIVIDADES) {
