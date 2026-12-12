@@ -15,6 +15,10 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import cat.ruteta.phone.data.fotos.PoiOwner
 import cat.ruteta.phone.data.fotos.Portadas
+import cat.ruteta.phone.data.activities.PuntoActividad
+import cat.ruteta.phone.data.fotos.ErrorFotos
+import cat.ruteta.phone.data.fotos.cuerpo
+import cat.ruteta.phone.data.fotos.llamar
 
 /**
  * Repositorio local para el almacenamiento, consulta y persistencia offline de rutas en Room.
@@ -30,6 +34,28 @@ class SavedRouteRepository(
             .uploadRoute(route.uploadRequest(roundTrip)).requireRouteBody().toSavedEntity()
         saveRoute(remote)
         return remote
+    }
+
+    /**
+     * Guarda el recorrido de una actividad como ruta del usuario (POST /api/v1/routes) y la deja
+     * en Room, así que aparece en Perfil > Rutes y se puede hacer con «Començar».
+     * El clientId es el id de la actividad: repetirlo no crea otra ruta, devuelve la misma.
+     * Los fallos llegan como ErrorFotos con el texto para mostrar (sin red, trazado no válido...).
+     */
+    suspend fun routeFromActivity(
+        activityId: String,
+        title: String,
+        points: List<PuntoActividad>,
+        ascentMeters: Double,
+        activeDurationSeconds: Long,
+        isPublic: Boolean = false,
+    ): SavedRouteEntity {
+        val request = ActividadComoRuta.peticion(activityId, title, points, ascentMeters, activeDurationSeconds, isPublic)
+            ?: throw ErrorFotos(0, "SIN_RECORRIDO", "Aquesta activitat no té recorregut per fer-ne una ruta.")
+        val remote = llamar { RouteNetworkClient.create(sesionStore).uploadRoute(request).cuerpo() }
+        val route = remote.toSavedEntity()
+        saveRoute(route)
+        return route
     }
 
     /** Fetches the authenticated user's list and downloads each complete route for offline use. */

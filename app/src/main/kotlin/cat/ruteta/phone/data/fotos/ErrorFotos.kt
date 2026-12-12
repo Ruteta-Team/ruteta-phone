@@ -45,6 +45,9 @@ private fun mensaje(estado: Int, codigo: String?): String = when (codigo) {
     "FOTOS_NO_CONFIGURADAS" -> "Les fotos no estan disponibles ara mateix. Torna-ho a provar més tard."
     "RUTA_NO_EXISTE" -> "Aquesta ruta ja no existeix."
     "ACTIVIDAD_NO_EXISTE" -> "Aquesta activitat ja no existeix."
+    // Guardar una actividad como ruta (POST /api/v1/routes).
+    "TRAZADO_NO_VALIDO" -> "El recorregut d'aquesta activitat no és vàlid per fer-ne una ruta."
+    "ID_RUTA_EN_USO" -> "No s'ha pogut desar la ruta. Torna-ho a provar."
     "PUNTO_INTERES_NO_EXISTE" -> "Aquest punt d'interès ja no existeix."
     "FOTO_NO_EXISTE" -> "Aquesta foto ja no existeix."
     else -> when (estado) {

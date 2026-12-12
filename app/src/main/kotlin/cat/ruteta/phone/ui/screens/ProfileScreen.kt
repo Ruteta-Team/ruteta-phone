@@ -938,6 +938,11 @@ fun ProfileActivitySummarySheet(
     var showDelete by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+    // «Publicar»: sube el recorrido a Azure como ruta (POST /api/v1/routes).
+    val routeRepo = remember(context) { cat.ruteta.phone.data.routing.SavedRouteRepository.create(context) }
+    var showPublish by remember { mutableStateOf(false) }
+    // Mensaje de confirmación (p. ej. «Ruta publicada»), en el color principal.
+    var info by remember { mutableStateOf<String?>(null) }
 
     var dbHrSamples by remember(current.id) { mutableStateOf<List<Int>?>(null) }
     LaunchedEffect(current.id) {
@@ -953,6 +958,7 @@ fun ProfileActivitySummarySheet(
         scope.launch {
             busy = true
             error = null
+            info = null
             try {
                 block()
             } catch (e: ErrorFotos) {
@@ -1000,6 +1006,13 @@ fun ProfileActivitySummarySheet(
                         },
                     )
                     DropdownMenuItem(
+                        text = { Text("Publicar") },
+                        onClick = {
+                            showMenu = false
+                            showPublish = true
+                        },
+                    )
+                    DropdownMenuItem(
                         text = { Text("Esborrar l'activitat", color = MaterialTheme.colorScheme.error) },
                         onClick = {
                             showMenu = false
@@ -1018,6 +1031,10 @@ fun ProfileActivitySummarySheet(
                 error?.let {
                     Spacer(Modifier.height(8.dp))
                     Text(text = it, color = MaterialTheme.colorScheme.error, fontSize = 14.sp)
+                }
+                info?.let {
+                    Spacer(Modifier.height(8.dp))
+                    Text(text = it, color = MaterialTheme.colorScheme.primary, fontSize = 14.sp)
                 }
                 cat.ruteta.phone.ui.components.SeccionPuntosInteres(
                     owner = cat.ruteta.phone.data.fotos.PoiOwner.Activity(current.id),
@@ -1056,6 +1073,79 @@ fun ProfileActivitySummarySheet(
                 ) { Text("Desar") }
             },
             dismissButton = { TextButton(onClick = { showRename = false }) { Text("Cancel·lar") } },
+        )
+    }
+
+    // «Publicar»: sube el recorrido a Azure como ruta propia (POST /api/v1/routes). Queda en
+    // Perfil > Rutes. Necesita conexión.
+    if (showPublish) {
+        var routeTitle by remember { mutableStateOf(current.title.take(100)) }
+        // Pública por defecto: otros usuarios la pueden ver. Si se desmarca, solo la ve el usuario.
+        var routePublic by remember { mutableStateOf(true) }
+        val valid = routeTitle.isNotBlank() && routeTitle.trim().length <= 100
+        AlertDialog(
+            onDismissRequest = { showPublish = false },
+            title = { Text("Publicar la ruta") },
+            text = {
+                Column {
+                    Text("El recorregut d'aquesta activitat es pujarà a Ruteta com a ruta teva. Cal connexió.")
+                    Spacer(Modifier.height(12.dp))
+                    OutlinedTextField(
+                        value = routeTitle,
+                        onValueChange = { routeTitle = it.take(100) },
+                        label = { Text("Nom de la ruta") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Pública")
+                            Text(
+                                text = if (routePublic) "La podran veure altres usuaris." else "Només la veuràs tu.",
+                                fontSize = 13.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        androidx.compose.material3.Switch(
+                            checked = routePublic,
+                            onCheckedChange = { routePublic = it },
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = valid,
+                    onClick = {
+                        showPublish = false
+                        action {
+                            try {
+                                routeRepo.routeFromActivity(
+                                    activityId = current.id,
+                                    title = routeTitle,
+                                    points = trackRepo.puntos(current.id),
+                                    ascentMeters = current.ascentMeters.toDouble(),
+                                    activeDurationSeconds = current.activeDurationSeconds,
+                                    isPublic = routePublic,
+                                )
+                                info = "Ruta publicada. La trobaràs a Perfil › Rutes."
+                            } catch (e: ErrorFotos) {
+                                // Sin red se explica que publicar la necesita.
+                                if (e.codigo == "SIN_CONEXION") {
+                                    error = "Cal connexió per publicar la ruta. Torna-ho a provar quan en tinguis."
+                                } else {
+                                    throw e
+                                }
+                            }
+                        }
+                    },
+                ) { Text("Publicar") }
+            },
+            dismissButton = { TextButton(onClick = { showPublish = false }) { Text("Cancel·lar") } },
         )
     }
 
