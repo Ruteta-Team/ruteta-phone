@@ -1,0 +1,147 @@
+html,
+body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    user-select: none;
+    -webkit-user-select: none;
+    background-color: #e5e3df;
+    transition: background-color 0.3s ease;
+}
+
+body.dark-theme {
+    background-color: #121418;
+}
+
+#map {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    width: 100%;
+    height: 100%;
+    background-color: #e5e3df;
+    transition: background-color 0.3s ease;
+}
+
+body.dark-theme #map {
+    background-color: #121418;
+}
+
+/* Modo oscuro sobre OpenStreetMap en Leaflet */
+body.dark-theme .leaflet-tile-pane {
+    filter: invert(90%) hue-rotate(180deg) brightness(85%) contrast(110%);
+}
+
+/* Reubicación de controles de zoom de Leaflet bajo la barra superior y chips de ruta */
+.leaflet-top.leaflet-right {
+    top: 148px;
+    right: 10px;
+}
+
+.leaflet-bar {
+    border: none !important;
+    border-radius: 12px !important;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15) !important;
+    overflow: hidden;
+}
+
+body.dark-theme .leaflet-bar a {
+    background-color: rgba(28, 31, 38, 0.95);
+    color: #ffffff;
+    border-bottom-color: rgba(255, 255, 255, 0.12);
+}
+
+/* Atribución visible de OpenStreetMap */
+.leaflet-control-attribution {
+    background-color: rgba(255, 255, 255, 0.85) !important;
+    color: #1f2937 !important;
+    font-size: 11px !important;
+    padding: 2px 6px !important;
+    border-top-right-radius: 6px;
+}
+
+.leaflet-control-attribution a {
+    color: #5b21b6 !important;
+    text-decoration: underline;
+}
+
+body.dark-theme .leaflet-control-attribution {
+    background-color: rgba(20, 22, 28, 0.85) !important;
+    color: #e5e7eb !important;
+}
+
+body.dark-theme .leaflet-control-attribution a {
+    color: #c084fc !important;
+}
+
+/* Popup de waypoint con botón para eliminar */
+.waypoint-popup {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    min-width: 96px;
+}
+
+.waypoint-remove-btn {
+    background-color: #ef4444;
+    color: #ffffff;
+    border: none;
+    border-radius: 6px;
+    padding: 5px 10px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+
+/* Marcador del usuario: flecha afilada con cola en V que apunta hacia donde va.
+   Lila con el mapa claro y dorado con el oscuro (body.dark-theme, lo pone setDarkMode).
+   La posición GPS es (22px, 24px) dentro del icono de 44x44. */
+.user-location {
+    position: relative;
+    width: 44px;
+    height: 44px;
+    --user-fill: #B07CFF;
+    --user-glow: rgba(124, 58, 237, 0.6);
+}
+
+body.dark-theme .user-location {
+    --user-fill: #F5C542;
+    --user-glow: rgba(245, 197, 66, 0.55);
+}
+
+.user-shape {
+    fill: var(--user-fill);
+    transition: fill 0.3s ease;
+}
+
+/* Sin dirección conocida: punto redondo del mismo lila */
+.user-dot {
+    position: absolute;
+    left: 13px;
+    top: 15px;
+    width: 18px;
+    height: 18px;
+    box-sizing: border-box;
+    border-radius: 50%;
+    background-color: var(--user-fill);
+    border: 3px solid #FFFFFF;
+    box-shadow: 0 0 8px var(--user-glow);
+}
+
+/* Con dirección: la flecha gira sobre la posición GPS */
+.user-heading {
+    display: none;
+    position: absolute;
+    left: 0;
+    top: 0;
+    transform-origin: 22px 24px;
+    transition: transform 0.4s ease;
+    filter: drop-shadow(0 0 3px var(--user-glow));
+    overflow: visible;
+}
