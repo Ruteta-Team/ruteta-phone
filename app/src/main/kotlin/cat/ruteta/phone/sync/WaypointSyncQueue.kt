@@ -6,6 +6,7 @@ import cat.ruteta.phone.data.SyncStatus
 import cat.ruteta.phone.data.fotos.ErrorFotos
 import cat.ruteta.phone.data.fotos.PoiOwner
 import cat.ruteta.phone.data.fotos.PoiRepository
+import cat.ruteta.phone.data.fotos.RemotePhoto
 import cat.ruteta.phone.data.waypoints.PendingWaypointDao
 import cat.ruteta.phone.data.waypoints.PendingWaypointEntity
 import kotlinx.coroutines.CancellationException
@@ -23,6 +24,8 @@ internal class WaypointSyncQueue(
     private val activityDao: ActivityDao,
     private val dao: PendingWaypointDao,
     private val pois: PoiRepository,
+    /** Se llama con cada foto subida, por ejemplo para ponerla de portada si no hay ninguna. */
+    private val alSubirFoto: (PoiOwner, RemotePhoto) -> Unit = { _, _ -> },
 ) {
     /** Retorna true si queda algún waypoint por subir y hay que reintentarlo más tarde. */
     suspend fun uploadPending(): Boolean {
@@ -58,7 +61,8 @@ internal class WaypointSyncQueue(
         // 2. La foto, si la hay y el fichero sigue existiendo.
         val foto = waypoint.photoPath?.let(::File)?.takeIf { it.exists() }
         if (foto != null) {
-            pois.uploadPhotoJpeg(poiId, foto.readBytes(), waypoint.photoClientId ?: waypoint.clientId)
+            val subida = pois.uploadPhotoJpeg(poiId, foto.readBytes(), waypoint.photoClientId ?: waypoint.clientId)
+            alSubirFoto(PoiOwner.Activity(waypoint.activityId), subida)
         }
 
         // 3. Todo subido: se limpia la cola.

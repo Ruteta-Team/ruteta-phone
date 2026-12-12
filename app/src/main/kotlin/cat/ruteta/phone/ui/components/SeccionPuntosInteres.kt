@@ -126,14 +126,6 @@ fun SeccionPuntosInteres(
     var puntoParaBorrar by remember { mutableStateOf<RemotePoi?>(null) }
     var fotoAbierta by remember { mutableStateOf<Pair<RemotePoi, RemotePhoto>?>(null) }
 
-    // Si la ruta o actividad tiene fotos y aún no se ha decidido la portada, la primera foto pasa
-    // a ser la portada (solo en el móvil). Se puede cambiar o quitar con la estrella.
-    LaunchedEffect(puntos, portadas) {
-        val lista = puntos ?: return@LaunchedEffect
-        if (!puedeElegirPortada || vistaPrevia || Portadas.decidida(portadas, owner)) return@LaunchedEffect
-        lista.flatMap { it.photos.orEmpty() }.firstOrNull()?.let { Portadas.guardarLocal(context, owner, it.url) }
-    }
-
     LaunchedEffect(owner, recargar) {
         if (vistaPrevia) {
             puntos = emptyList()
@@ -178,7 +170,11 @@ fun SeccionPuntosInteres(
             val idPunto = puntoParaFoto
             puntoParaFoto = null
             if (idPunto != null) {
-                accion("Pujant la foto…") { repo.uploadPhoto(idPunto, uri) }
+                accion("Pujant la foto…") {
+                    val subida = repo.uploadPhoto(idPunto, uri)
+                    // Si la ruta o actividad aún no tiene portada, esta foto pasa a serlo.
+                    if (puedeElegirPortada) portadaRepo.primeraFoto(owner, subida)
+                }
             }
         },
     )
@@ -266,7 +262,11 @@ fun SeccionPuntosInteres(
             confirmButton = {
                 TextButton(onClick = {
                     puntoParaBorrar = null
-                    accion("Esborrant el punt d'interès…") { repo.delete(punto.id) }
+                    accion("Esborrant el punt d'interès…") {
+                        repo.delete(punto.id)
+                        // Con el punto se borran sus fotos: si una era la portada, se quita.
+                        if (punto.photos.orEmpty().any { it.url == urlPortada }) portadaRepo.elegir(owner, null)
+                    }
                 }) { Text("Esborrar", color = MaterialTheme.colorScheme.error) }
             },
             dismissButton = { TextButton(onClick = { puntoParaBorrar = null }) { Text("Cancel·lar") } },
@@ -283,7 +283,7 @@ fun SeccionPuntosInteres(
             onPortada = if (puedeElegirPortada) {
                 {
                     val nueva = if (foto.url == urlPortada) null else foto
-                    scope.launch { portadaRepo.elegir(owner, nueva) }
+                    portadaRepo.elegir(owner, nueva)
                 }
             } else {
                 null

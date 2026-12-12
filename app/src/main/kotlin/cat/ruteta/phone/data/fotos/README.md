@@ -46,7 +46,7 @@ Components de la interfície:
 
 A la pantalla de gravació (`ActiveRecordingScreen`) hi ha el botó «Afegir waypoint» (`ui/components/BotonWaypoint.kt`). Hi és en tots els tipus d'activitat (córrer, caminar i ciclisme), tant en marxa com en pausa.
 
-- La posició es pren **en prémer el botó**, amb l'última ubicació del GPS (`GpsTrackingManager.lastLocation`). Així el punt queda on era l'usuari encara que trigui a escriure el nom o a fer la foto. Si encara no hi ha senyal GPS, l'app ho avisa i no obre el diàleg.
+- La posició es pren **en prémer el botó** amb `gps/UbicacionPrecisa.kt`: s'usa l'última posició del GPS si té 25 m d'error o menys (el mateix límit que el recorregut) i és de fa 15 segons com a molt. Si no, es demana una posició nova i s'espera 10 segons com a màxim, amb el botó en «Buscant la posició…». Parat, el GPS no envia posicions noves, per això no n'hi ha prou de descartar les antigues. Si no s'aconsegueix, l'app avisa i no obre el diàleg.
 - El diàleg demana un nom (per defecte «Waypoint N»), una descripció opcional i una foto opcional (càmera o galeria, amb `SelectorFoto`).
 - Mentre es grava, l'activitat encara no és al servidor i l'API no hi accepta punts. Per això `WaypointRepository` desa el waypoint a Room, a la taula `pending_waypoints` (`data/waypoints/`). Si porta foto, la prepara en aquell moment amb `PreparadorFotos` i en desa el JPEG a `files/waypoints/<clientId>.jpg`.
 - `SyncWorker`, després de pujar les activitats, executa `WaypointSyncQueue`. Per a cada waypoint amb l'activitat ja `SYNCED`:
@@ -55,6 +55,8 @@ A la pantalla de gravació (`ActiveRecordingScreen`) hi ha el botó «Afegir way
   3. puja la foto amb el seu propi `clientId`;
   4. esborra la fila i el JPEG local.
 - Sense connexió, amb la sessió caducada, amb massa peticions (429) o amb un error del servidor (5xx), es torna a provar més tard. Si l'error és definitiu (400, 403, 404, 413 o el límit de punts), es descarta. Si l'activitat queda `FAILED` o s'esborra, els seus waypoints també es descarten.
+- Si es descarta una gravació, Room n'esborra els waypoints, però no els JPEG. `WaypointRepository.limpiarFotosSueltas()`, que `SyncWorker` crida cada vegada, esborra les fotos de `files/waypoints/` que ja no són de cap waypoint i tenen més d'una hora.
+- Si desar el waypoint falla per qualsevol motiu (per exemple, sense espai), l'app ho avisa i continua gravant.
 - Un cop pujats, els waypoints es veuen a la pantalla de l'activitat del perfil (`ActivityPoisScreen`), com els altres punts d'interès.
 
 ## Fotos
@@ -78,11 +80,11 @@ A la pantalla de gravació (`ActiveRecordingScreen`) hi ha el botó «Afegir way
 
 Cada ruta o activitat pot tenir com a portada una de les fotos dels seus waypoints, o cap.
 
-- **Triar-la:** al visor d'una foto (`SeccionPuntosInteres`, en tocar una miniatura) hi ha una estrella. Si es toca, la foto passa a ser la portada; si es torna a tocar, es treu. A les miniatures, la portada es marca amb una estrella groga. Si s'esborra la foto que era portada, la ruta o activitat es queda sense portada.
-- **Portada per defecte:** si ningú n'ha triat cap i la ruta o activitat té fotos als waypoints, la primera foto passa a ser la portada (només al mòbil). Ho fa `SeccionPuntosInteres` en carregar els punts i `UserRouteCard` amb `PortadaRepository.portadaPorDefecto()`, una vegada per sessió. Si l'usuari treu la portada amb l'estrella, es desa com a «sense portada» (`Portadas.SIN_PORTADA`) i ja no se'n posa cap automàticament.
+- **Triar-la:** al visor d'una foto (`SeccionPuntosInteres`, en tocar una miniatura) hi ha una estrella. Si es toca, la foto passa a ser la portada; si es torna a tocar, es treu. A les miniatures, la portada es marca amb una estrella groga. 
+- **Portada automàtica:** quan es puja una foto a una ruta o activitat que no té portada (ni cap canvi de portada pendent), aquesta foto passa a ser la portada. Ho fan `SeccionPuntosInteres` i `WaypointSyncQueue` (fotos dels waypoints de la gravació) amb `PortadaRepository.primeraFoto()`. Si l'usuari la treu amb l'estrella, no se'n torna a posar cap fins que no es pugi una altra foto.
 - **On es veu:** a la targeta de la ruta del perfil (`UserRouteCard`) i a la capçalera del detall de la ruta (`RouteDetailScreen`), amb `ui/components/PortadaRuta.kt`. Primer es veu el mapa amb el traçat. Si es llisca cap a l'esquerra, apareix la foto de portada, i dos punts indiquen la pàgina. Sense portada, només es veu el mapa.
-- **On es desa:** `PortadaRepository.elegir()` la desa primer al mòbil (`Portadas`, a `SharedPreferences`), perquè la targeta la mostri de seguida, i després l'envia al backend amb `PUT` o `DELETE /api/v1/routes/{id}/cover` (o `/activities/{id}/cover`). El contracte proposat és a `data/waypoints/CONTRATO-foto-portada.md`.
-- **Si el backend encara no ho té:** respon 404 i la portada queda només al mòbil, sense mostrar cap error. Quan el backend retorni `coverPhotoUrl` a les rutes i activitats, l'app la recull en descarregar-les (`Portadas.desdeServidor`). Un `null` del servidor no esborra la portada local, perquè pot voler dir que el camp encara no existeix.
+- **On es desa:** `PortadaRepository.elegir()` la desa al mòbil (`Portadas`), perquè la targeta la mostri de seguida, i l'apunta com a **pendent** (id de la foto, o `QUITAR`). `SyncWorker` envia els pendents amb `PUT` o `DELETE /api/v1/routes/{id}/cover` (o `/activities/{id}/cover`) i els reintenta sense connexió, amb 401, 429 o 5xx. Amb 400, 403 o 404 el canvi es descarta i també es treu del mòbil. El contracte és a `ruteta-docs/API-BACKEND.md`, apartat 10.
+- **Mana el servidor:** en descarregar rutes i activitats, `Portadas.desdeServidor` aplica `coverPhotoUrl`, també quan és `null` (sense portada), llevat que hi hagi un canvi d'aquest mòbil pendent d'enviar. Així es veu en un mòbil la portada que s'ha canviat en un altre. Si s'esborra la foto o el waypoint que era portada, es treu la portada (el servidor també ho fa sol).
 - **El mapa** és `ui/components/MapaEstatico.kt` (a través de `RouteMapSnippet`): un mapa amb carrers de veritat, com un Google Maps sense moure, fet amb tesel·les d'OpenStreetMap i la ruta dibuixada al damunt, amb el punt d'inici en verd i el final en vermell. Es dibuixa amb Compose, sense WebView. Abans era un WebView amb Leaflet que dins les targetes sovint no arribava a pintar el mapa i es quedava els tocs. Calcula el zoom perquè la ruta hi càpiga i només descarrega les tesel·les necessàries, amb memòria cau en memòria i a disc (`cacheDir/teselas_osm`, 20 MB). S'identifica amb una capçalera pròpia, com demana OpenStreetMap, i mostra l'atribució «© OpenStreetMap». Sense connexió es veu `RouteSketch`.
 
 ## Base de dades local i canvis de branca

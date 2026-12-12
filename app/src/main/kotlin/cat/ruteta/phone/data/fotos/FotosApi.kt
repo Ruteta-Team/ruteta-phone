@@ -50,8 +50,8 @@ internal interface FotosApiService {
         @Part("clientId") clientId: RequestBody,
     ): Response<RemotePhoto>
 
-    // Foto de portada (propuesta en data/waypoints/CONTRATO-foto-portada.md). Si el backend
-    // todavía no los tiene, responden 404 y la portada solo queda en el móvil.
+    // Foto de portada (ruteta-docs/API-BACKEND.md, apartado 10). Los envía PortadaRepository desde
+    // SyncWorker, con reintentos.
     @PUT("api/v1/routes/{id}/cover")
     suspend fun setRouteCover(@Path("id") routeId: Long, @Body request: CoverRequest): Response<ResponseBody>
 

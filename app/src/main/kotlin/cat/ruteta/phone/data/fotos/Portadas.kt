@@ -3,6 +3,7 @@ package cat.ruteta.phone.data.fotos
 import android.content.Context
 import android.content.SharedPreferences
 import android.util.Log
+import cat.ruteta.phone.sync.SyncScheduler
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -11,23 +12,33 @@ import kotlinx.coroutines.flow.update
 /**
  * Foto de portada de cada ruta y actividad: una de las fotos de sus waypoints, o ninguna.
  *
- * La portada se guarda en el backend (contrato en data/waypoints/CONTRATO-foto-portada.md), pero
- * también aquí, en el móvil, por dos motivos: la tarjeta la muestra al momento sin esperar a la
- * red, y la app funciona aunque el backend todavía no tenga los endpoints de portada.
+ * La portada buena es la del servidor. Aquí se guarda una copia para que la tarjeta la muestre sin
+ * esperar a la red, y también los cambios que el servidor todavía no ha recibido (pendientes).
  *
  * El valor es la URL relativa de la foto («/api/v1/photos/31»), la misma que usa FotoRuteta.
  */
 object Portadas {
-    private const val TAG = "RUTETA_PORTADA"
     private const val PREFS = "ruteta_portadas"
+    private const val PREFS_PENDIENTES = "ruteta_portadas_pendientes"
+
+    /** Valor pendiente que significa «quitar la portada». Los demás son el id de la foto. */
+    const val QUITAR = -1L
 
     private var prefs: SharedPreferences? = null
+    private var prefsPendientes: SharedPreferences? = null
     private val _urls = MutableStateFlow<Map<String, String>>(emptyMap())
 
     /** Clave con la que se guarda la portada de una ruta o actividad. */
     fun clave(owner: PoiOwner): String = when (owner) {
         is PoiOwner.Route -> "route:${owner.remoteId}"
         is PoiOwner.Activity -> "activity:${owner.id}"
+    }
+
+    /** Lo contrario de clave(): a qué ruta o actividad corresponde. */
+    fun owner(clave: String): PoiOwner? = when {
+        clave.startsWith("route:") -> clave.removePrefix("route:").toLongOrNull()?.let(PoiOwner::Route)
+        clave.startsWith("activity:") -> PoiOwner.Activity(clave.removePrefix("activity:"))
+        else -> null
     }
 
     /**
@@ -39,108 +50,129 @@ object Portadas {
         return _urls.asStateFlow()
     }
 
-    /**
-     * Valor guardado cuando el usuario ha quitado la portada a propósito. Así se distingue de
-     * «todavía no se ha elegido ninguna», en que se pone sola la primera foto de los waypoints.
-     */
-    const val SIN_PORTADA = ""
-
     /** URL de la portada de owner dentro de un mapa de observe(), o null si no tiene. */
-    fun urlEn(mapa: Map<String, String>, owner: PoiOwner): String? =
-        mapa[clave(owner)]?.takeIf { it.isNotBlank() }
+    fun urlEn(mapa: Map<String, String>, owner: PoiOwner): String? = mapa[clave(owner)]
 
-    /** true si ya se ha decidido algo (una foto o ninguna) para owner. */
-    fun decidida(mapa: Map<String, String>, owner: PoiOwner): Boolean = mapa.containsKey(clave(owner))
-
-    /** Guarda la portada en el móvil. url = null significa que el usuario la ha quitado. */
-    fun guardarLocal(context: Context, owner: PoiOwner, url: String?) {
+    /** Guarda la portada elegida (o null para quitarla) y la deja pendiente de enviar. */
+    @Synchronized
+    fun elegir(context: Context, owner: PoiOwner, foto: RemotePhoto?) {
         init(context)
         val clave = clave(owner)
-        val valor = url ?: SIN_PORTADA
-        prefs?.edit()?.putString(clave, valor)?.apply()
-        _urls.update { it + (clave to valor) }
+        prefsPendientes?.edit()?.putLong(clave, foto?.id ?: QUITAR)?.apply()
+        guardar(clave, foto?.url)
     }
 
     /**
-     * Portada que ha devuelto el servidor al descargar una ruta. Solo se usa si viene informada:
-     * un null puede querer decir que el backend aún no tiene el campo, y no debe borrar la
-     * portada que el usuario eligió en el móvil.
+     * true si owner no tiene portada ni hay un cambio de portada esperando a llegar al servidor.
+     * Se usa para poner como portada la primera foto que se sube.
      */
-    fun desdeServidor(owner: PoiOwner, url: String?) {
-        if (url.isNullOrBlank()) return
+    @Synchronized
+    fun sinPortada(context: Context, owner: PoiOwner): Boolean {
+        init(context)
         val clave = clave(owner)
-        prefs?.edit()?.putString(clave, url)?.apply()
-        _urls.update { it + (clave to url) }
-        Log.d(TAG, "Portada del servidor per a $clave")
+        return _urls.value[clave] == null && prefsPendientes?.contains(clave) != true
     }
 
-    /** Lee las portadas guardadas la primera vez que se usan. */
+    /** Cambios que el servidor aún no ha recibido: clave → id de la foto, o QUITAR. */
     @Synchronized
-    private fun init(context: Context) {
+    fun pendientes(context: Context): Map<String, Long> {
+        init(context)
+        return prefsPendientes?.all.orEmpty().mapNotNull { (k, v) -> (v as? Long)?.let { k to it } }.toMap()
+    }
+
+    /**
+     * El servidor ha contestado a un cambio pendiente. Si lo ha rechazado, se quita también del
+     * móvil. Si mientras tanto el usuario ha elegido otra cosa, no se toca: sigue pendiente.
+     */
+    @Synchronized
+    fun resuelta(clave: String, valor: Long, aceptada: Boolean) {
+        if (prefsPendientes?.getLong(clave, 0L) != valor) return
+        prefsPendientes?.edit()?.remove(clave)?.apply()
+        if (!aceptada) guardar(clave, null)
+    }
+
+    /**
+     * Portada que ha devuelto el servidor, o null si no tiene. Manda siempre el servidor, salvo
+     * que haya un cambio hecho en este móvil que todavía no le ha llegado.
+     */
+    @Synchronized
+    fun desdeServidor(owner: PoiOwner, url: String?) {
+        val clave = clave(owner)
+        if (prefsPendientes?.contains(clave) == true) return
+        guardar(clave, url?.ifBlank { null })
+    }
+
+    /** Guarda (o borra, con url = null) la copia local y avisa a las tarjetas. */
+    private fun guardar(clave: String, url: String?) {
+        prefs?.edit()?.apply { if (url == null) remove(clave) else putString(clave, url) }?.apply()
+        _urls.update { if (url == null) it - clave else it + (clave to url) }
+    }
+
+    /** Lee las portadas guardadas la primera vez que se usan. MainActivity la llama al arrancar. */
+    @Synchronized
+    fun init(context: Context) {
         if (prefs != null) return
-        val p = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val app = context.applicationContext
+        val p = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        prefsPendientes = app.getSharedPreferences(PREFS_PENDIENTES, Context.MODE_PRIVATE)
         prefs = p
-        val guardadas = p.all.mapNotNull { (k, v) -> (v as? String)?.let { k to it } }.toMap()
-        // Las que hayan llegado del servidor antes de inicializar tienen prioridad.
-        _urls.update { guardadas + it }
+        _urls.value = p.all.mapNotNull { (k, v) -> (v as? String)?.let { k to it } }.toMap()
     }
 }
 
-/**
- * Elegir o quitar la portada de una ruta o actividad entre las fotos de sus waypoints.
- * Se guarda primero en el móvil y después se avisa al backend.
- */
+/** Elegir o quitar la portada de una ruta o actividad entre las fotos de sus waypoints. */
 class PortadaRepository(private val context: Context) {
     private val api get() = FotosNetworkClient.servicio(context)
 
     /**
-     * Pone foto como portada de owner, o la quita si foto es null.
-     *
-     * Retorna true si el servidor la ha guardado. Si el backend aún no tiene el endpoint (404 o
-     * 405) o no hay conexión, retorna false, pero la portada queda guardada en el móvil y la
-     * tarjeta ya la muestra.
+     * Pone foto como portada de owner, o la quita si foto es null. Se ve al momento en el móvil y
+     * SyncWorker la envía al servidor en cuanto hay conexión.
      */
-    suspend fun elegir(owner: PoiOwner, foto: RemotePhoto?): Boolean {
-        Portadas.guardarLocal(context, owner, foto?.url)
-        return try {
-            llamar {
-                when (owner) {
-                    is PoiOwner.Route ->
-                        if (foto == null) api.deleteRouteCover(owner.remoteId)
-                        else api.setRouteCover(owner.remoteId, CoverRequest(foto.id))
-                    is PoiOwner.Activity ->
-                        if (foto == null) api.deleteActivityCover(owner.id)
-                        else api.setActivityCover(owner.id, CoverRequest(foto.id))
-                }.cuerpo()
-            }
-            true
-        } catch (e: ErrorFotos) {
-            Log.w("RUTETA_PORTADA", "El servidor no ha desat la portada (${e.estado} ${e.codigo})")
-            false
-        }
+    fun elegir(owner: PoiOwner, foto: RemotePhoto?) {
+        Portadas.elegir(context, owner, foto)
+        SyncScheduler.schedule(context)
     }
 
     /**
-     * Si todavía no se ha decidido la portada de owner, pone la primera foto de sus waypoints
-     * (solo en el móvil). Así una ruta con fotos ya enseña portada sin que nadie elija nada.
-     * Cada ruta o actividad se comprueba una vez por sesión, para no pedir sus puntos de interés
-     * cada vez que se pinta la tarjeta.
+     * Si owner todavía no tiene portada, la foto que se acaba de subir pasa a serlo. Así una ruta o
+     * actividad con fotos enseña portada sin que nadie tenga que elegirla. Si el usuario la quita
+     * con la estrella, no vuelve a ponerse sola hasta que suba otra foto.
      */
-    suspend fun portadaPorDefecto(owner: PoiOwner) {
-        if (Portadas.decidida(Portadas.observe(context).value, owner)) return
-        val clave = Portadas.clave(owner)
-        if (!comprobadas.add(clave)) return
-        try {
-            val foto = PoiRepository(context).list(owner).flatMap { it.photos.orEmpty() }.firstOrNull() ?: return
-            Portadas.guardarLocal(context, owner, foto.url)
-        } catch (e: ErrorFotos) {
-            // Sin conexión, por ejemplo: se volverá a probar la próxima vez que se abra la app.
-            comprobadas.remove(clave)
-        }
+    fun primeraFoto(owner: PoiOwner, foto: RemotePhoto) {
+        if (Portadas.sinPortada(context, owner)) elegir(owner, foto)
     }
 
-    private companion object {
-        /** Rutas y actividades cuya portada por defecto ya se ha buscado en esta sesión. */
-        val comprobadas: MutableSet<String> = java.util.Collections.synchronizedSet(mutableSetOf())
+    /** Envía los cambios pendientes. La llama SyncWorker. Retorna true si hay que reintentarlo. */
+    suspend fun enviarPendientes(): Boolean {
+        var reintentar = false
+        for ((clave, valor) in Portadas.pendientes(context)) {
+            val owner = Portadas.owner(clave) ?: continue
+            try {
+                llamar { enviar(owner, valor) }
+                Portadas.resuelta(clave, valor, aceptada = true)
+            } catch (e: ErrorFotos) {
+                Log.w("RUTETA_PORTADA", "El servidor no ha desat la portada (${e.estado} ${e.codigo})")
+                // 400: la foto no es de esa ruta. 403: no es suya. 404: ya no existe. Reintentar no
+                // lo arreglaría. Sin conexión, 401, 429 y 5xx sí se reintentan.
+                if (e.estado == 400 || e.estado == 403 || e.estado == 404) {
+                    Portadas.resuelta(clave, valor, aceptada = false)
+                } else {
+                    reintentar = true
+                }
+            }
+        }
+        return reintentar
+    }
+
+    /** Una llamada a la API: PUT con el id de la foto o DELETE para quitarla. */
+    private suspend fun enviar(owner: PoiOwner, valor: Long) {
+        when (owner) {
+            is PoiOwner.Route ->
+                if (valor == Portadas.QUITAR) api.deleteRouteCover(owner.remoteId)
+                else api.setRouteCover(owner.remoteId, CoverRequest(valor))
+            is PoiOwner.Activity ->
+                if (valor == Portadas.QUITAR) api.deleteActivityCover(owner.id)
+                else api.setActivityCover(owner.id, CoverRequest(valor))
+        }.cuerpo()
     }
 }
