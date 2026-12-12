@@ -56,14 +56,29 @@ fun generateHeartRateSamples(
 }
 
 /**
+ * Calcula el número de parciales para una distancia dada en km.
+ * Si la distancia es menor de 1 km (ej: 0,6 km), cuenta como 1 parcial de 600m.
+ * Si tiene un resto final (ej: 2,6 km), el tramo final (< 1 km) cuenta como parcial a parte.
+ */
+fun calculateSplitCount(km: Double): Int {
+    if (km <= 0.0) return 0
+    val fullKm = floor(km).toInt()
+    val remKm = km - fullKm
+    val count = fullKm + (if (remKm > 0.001) 1 else 0)
+    return count.coerceIn(1, 20)
+}
+
+/**
  * Resumen a partir de una publicación del Feed.
  * Desnivel, calorías y parciales son de EJEMPLO: FeedPostItem aún no los guarda.
  */
 fun FeedPostItem.toSummary(): ActivitySummary {
     val km = Fmt.parseKm(distance)
     val basePace = Fmt.parsePaceSeconds(pace).coerceAtLeast(1)
-    val count = floor(km).toInt().coerceIn(1, 20)
-    val secs = (0 until count).map { i -> basePace * (1 + 0.05 * sin(i * 1.3)) }
+    val count = calculateSplitCount(km)
+    val secs = if (count > 0) {
+        (0 until count).map { i -> basePace * (1 + 0.05 * sin(i * 1.3)) }
+    } else emptyList()
     val fastest = secs.minOrNull() ?: 1.0
     val avgHr = if (activityType == ActivityType.RUNNING) 148 else 118
     val maxHr = if (activityType == ActivityType.RUNNING) 174 else 138
@@ -97,7 +112,7 @@ fun RemoteActivitySummary.toSummary(authorName: String): ActivitySummary {
     val type = ActivityType.fromStored(activityType) ?: ActivityType.RUNNING
     val basePace = paceSecs.coerceAtLeast(1.0)
 
-    val count = floor(km).toInt().coerceIn(0, 20)
+    val count = calculateSplitCount(km)
     val secs = if (count > 0) {
         (0 until count).map { i -> basePace * (1 + 0.05 * sin(i * 1.3)) }
     } else emptyList()
