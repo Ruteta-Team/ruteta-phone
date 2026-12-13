@@ -45,6 +45,7 @@ import cat.ruteta.phone.data.ActivityType
 import cat.ruteta.phone.ui.components.PortadaRuta
 import cat.ruteta.phone.ui.components.RunnerIcon
 import cat.ruteta.phone.ui.components.WalkerIcon
+import cat.ruteta.phone.ui.components.CyclistIcon
 import cat.ruteta.phone.ui.theme.DarkCardBackground
 import cat.ruteta.phone.ui.theme.DarkCardBorder
 import cat.ruteta.phone.ui.theme.DarkPurplePrimary
@@ -150,8 +151,10 @@ fun FeedPostCard(
                 ) {
                     if (post.activityType == ActivityType.WALKING) {
                         WalkerIcon(tint = Color.White, modifier = Modifier.size(22.dp))
-                    } else {
+                    } else if (post.activityType == ActivityType.RUNNING) {
                         RunnerIcon(tint = Color.White, modifier = Modifier.size(22.dp))
+                    } else {
+                        CyclistIcon(tint = Color.White, modifier = Modifier.size(22.dp))
                     }
                 }
             }

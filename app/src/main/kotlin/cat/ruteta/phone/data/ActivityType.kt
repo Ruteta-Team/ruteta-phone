@@ -9,7 +9,7 @@ enum class ActivityType(val label: String) {
         fun fromStored(value: String?): ActivityType? = when (value) {
             "RUNNING", "CARRERA", "CORRER" -> RUNNING
             "WALKING", "HIKING", "EXCURSION", "CAMINAR" -> WALKING
-            "CYCLING", "CICLISME" -> CYCLING
+            "CYCLING", "CICLISME", "CICLISMO" -> CYCLING
             else -> null
         }
     }
