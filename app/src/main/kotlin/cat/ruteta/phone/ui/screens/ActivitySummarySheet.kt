@@ -25,6 +25,9 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material.icons.filled.Speed
@@ -229,12 +232,25 @@ fun ActivitySummaryContent(
         // Parciales por kilómetro
         if (summary.splits.isNotEmpty()) {
             Spacer(Modifier.height(24.dp))
-            Text(
-                text = "Parcials",
-                fontWeight = FontWeight.Bold,
-                fontSize = 18.sp,
-                color = MaterialTheme.colorScheme.onBackground,
-            )
+            var splitsExpanded by rememberSaveable(summary.id) { mutableStateOf(true) }
+            androidx.compose.material3.TextButton(
+                onClick = { splitsExpanded = !splitsExpanded },
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(
+                    text = "Parcials",
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 18.sp,
+                    color = MaterialTheme.colorScheme.onBackground,
+                    modifier = Modifier.weight(1f),
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Start,
+                )
+                Icon(
+                    imageVector = if (splitsExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                    contentDescription = if (splitsExpanded) "Amagar parcials" else "Mostrar parcials",
+                )
+            }
+            if (splitsExpanded) {
             Spacer(Modifier.height(10.dp))
             summary.splits.forEach { split ->
                 Row(
@@ -271,6 +287,8 @@ fun ActivitySummaryContent(
                     )
                 }
             }
+        }
+
         }
 
         // Gráfico de pulso cardíaco (debajo de los parciales)

@@ -9,6 +9,7 @@ data class PuntoActividad(
     val longitude: Double,
     val altitude: Double?,
     val time: Long,
+    val segmentIndex: Int = 0,
 )
 
 /**

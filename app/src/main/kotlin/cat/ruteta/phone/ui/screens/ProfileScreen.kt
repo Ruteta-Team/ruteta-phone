@@ -1002,7 +1002,10 @@ fun ProfileActivitySummarySheet(
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
 
-    var trackPoints by remember(current.id) { mutableStateOf<List<LatLng>>(emptyList()) }
+    var recordedPoints by remember(current.id) {
+        mutableStateOf<List<cat.ruteta.phone.data.activities.PuntoActividad>>(emptyList())
+    }
+    val trackPoints = remember(recordedPoints) { recordedPoints.map { LatLng(it.latitude, it.longitude) } }
     var trackLoading by remember(current.id) { mutableStateOf(true) }
     var trackFailed by remember(current.id) { mutableStateOf(false) }
     var trackAttempt by remember(current.id) { mutableStateOf(0) }
@@ -1010,7 +1013,7 @@ fun ProfileActivitySummarySheet(
         trackLoading = true
         trackFailed = false
         try {
-            trackPoints = trackRepo.puntos(current.id).map { LatLng(it.latitude, it.longitude) }
+            recordedPoints = trackRepo.puntos(current.id)
         } catch (e: kotlinx.coroutines.CancellationException) { throw e }
         catch (_: Exception) { trackFailed = true }
         finally { trackLoading = false }
@@ -1045,8 +1048,9 @@ fun ProfileActivitySummarySheet(
         }
     }
 
-    val summary = remember(current, authorName, dbHrSamples, trackPoints) {
-        val base = current.toSummary(authorName = authorName).copy(points = trackPoints)
+    val splits = remember(recordedPoints) { cat.ruteta.phone.record.activitySplits(recordedPoints) }
+    val summary = remember(current, authorName, dbHrSamples, trackPoints, splits) {
+        val base = current.toSummary(authorName = authorName).copy(points = trackPoints, splits = splits)
         if (dbHrSamples != null) {
             val samples = dbHrSamples!!
             base.copy(

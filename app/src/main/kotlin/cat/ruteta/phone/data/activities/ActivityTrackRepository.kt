@@ -23,11 +23,11 @@ class ActivityTrackRepository(context: Context) {
             RutetaRoomDb.get(appContext).activityDao().getPoints(activityId)
         }
         if (locales.isNotEmpty()) {
-            return locales.map { PuntoActividad(it.latitude, it.longitude, it.altitude, it.time) }
+            return locales.map { PuntoActividad(it.latitude, it.longitude, it.altitude, it.time, it.segmentIndex) }
         }
         val detalle = llamar { api.getActivity(activityId).cuerpo() }
         return detalle.trackPoints
             .sortedBy { it.seq }
-            .map { PuntoActividad(it.latitude, it.longitude, it.altitude, it.time) }
+            .map { PuntoActividad(it.latitude, it.longitude, it.altitude, it.time, it.segmentIndex) }
     }
 }
