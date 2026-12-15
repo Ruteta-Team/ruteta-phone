@@ -1,0 +1,142 @@
+package cat.ruteta.phone.ui.screens
+
+import android.content.res.Configuration
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.filled.Map
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.PersonAdd
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import cat.ruteta.phone.data.routing.SavedRouteRepository
+import cat.ruteta.phone.routes.RouteDetail
+import cat.ruteta.phone.routes.toDetail
+import cat.ruteta.phone.ui.theme.DarkCardBackground
+import cat.ruteta.phone.ui.theme.DarkCardBorder
+import cat.ruteta.phone.ui.theme.DarkPurplePrimary
+import cat.ruteta.phone.ui.theme.LightCardBackground
+import cat.ruteta.phone.ui.theme.LightCardBorder
+import cat.ruteta.phone.ui.theme.PurpleDarkPill
+import cat.ruteta.phone.ui.theme.PurplePrimary
+import cat.ruteta.phone.ui.theme.RutetaTheme
+
+@Composable
+fun SearchScreen(
+    modifier: Modifier = Modifier,
+    isDark: Boolean = isSystemInDarkTheme(),
+    onNavigateToRecord: () -> Unit = {},
+) {
+    CommunitySearchScreen(modifier, isDark, onNavigateToRecord)
+}
+
+@Composable
+fun SearchBarInput(
+    query: String,
+    onQueryChange: (String) -> Unit,
+    isDark: Boolean,
+) {
+    val containerBg = if (isDark) DarkCardBackground else LightCardBackground
+    val borderColor = if (isDark) DarkCardBorder else LightCardBorder
+
+    OutlinedTextField(
+        value = query,
+        onValueChange = onQueryChange,
+        modifier = Modifier.fillMaxWidth(),
+        placeholder = {
+            Text(
+                text = "Cerca llocs o rutes...",
+                color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.5f),
+                fontSize = 15.sp,
+            )
+        },
+        leadingIcon = {
+            Icon(
+                imageVector = Icons.Default.Search,
+                contentDescription = "Buscar",
+                tint = if (isDark) DarkPurplePrimary else PurplePrimary,
+            )
+        },
+        trailingIcon = {
+            if (query.isNotEmpty()) {
+                IconButton(onClick = { onQueryChange("") }) {
+                    Icon(
+                        imageVector = Icons.Default.Clear,
+                        contentDescription = "Limpiar",
+                        tint = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f),
+                    )
+                }
+            }
+        },
+        singleLine = true,
+        shape = RoundedCornerShape(50.dp),
+        colors = OutlinedTextFieldDefaults.colors(
+            focusedContainerColor = containerBg,
+            unfocusedContainerColor = containerBg,
+            focusedBorderColor = if (isDark) DarkPurplePrimary else PurplePrimary,
+            unfocusedBorderColor = borderColor,
+            cursorColor = if (isDark) DarkPurplePrimary else PurplePrimary,
+        ),
+    )
+}
+
+@Preview(name = "Search Screen Light Preview", showBackground = true)
+@Composable
+fun SearchScreenLightPreview() {
+    RutetaTheme(darkTheme = false) {
+        SearchScreen(isDark = false)
+    }
+}
+
+@Preview(
+    name = "Search Screen Dark Preview",
+    showBackground = true,
+    uiMode = Configuration.UI_MODE_NIGHT_YES,
+)
+@Composable
+fun SearchScreenDarkPreview() {
+    RutetaTheme(darkTheme = true) {
+        SearchScreen(isDark = true)
+    }
+}
