@@ -67,7 +67,6 @@ import cat.ruteta.phone.data.UserProfile
 import cat.ruteta.phone.data.activities.ActivityNetworkClient
 import cat.ruteta.phone.data.activities.RemoteProfileActivityRepository
 import cat.ruteta.phone.record.toSummary
-import kotlin.math.roundToInt
 import cat.ruteta.phone.data.routing.SavedRouteRepository
 import cat.ruteta.phone.routes.LatLng
 import cat.ruteta.phone.routes.toDetail
@@ -988,7 +987,7 @@ fun ProfileActivitySummarySheet(
     val repo = remember(context) { cat.ruteta.phone.data.activities.ActivityEditRepository(context) }
     // Recorrido de la actividad (Room o API), para volver a hacerla o publicarla.
     val trackRepo = remember(context) { cat.ruteta.phone.data.activities.ActivityTrackRepository(context) }
-    val db = remember(context) { cat.ruteta.phone.data.RutetaRoomDb.get(context) }
+    var pulseSamples by remember(activity.id) { mutableStateOf<List<Double>>(emptyList()) }
     val scope = rememberCoroutineScope()
     // «Convertir en ruta»: la ruta se guarda al momento en el móvil y se sube sola con conexión.
     val convertRepo = remember(context) { cat.ruteta.phone.data.routing.RutaConvertidaRepository(context) }
@@ -1013,20 +1012,13 @@ fun ProfileActivitySummarySheet(
         trackLoading = true
         trackFailed = false
         try {
-            recordedPoints = trackRepo.puntos(current.id)
+            val detail = trackRepo.loadDetail(current.id)
+            recordedPoints = detail.points
+            pulseSamples = detail.samples
+            trackFailed = detail.mapFailed
         } catch (e: kotlinx.coroutines.CancellationException) { throw e }
         catch (_: Exception) { trackFailed = true }
         finally { trackLoading = false }
-    }
-
-    var dbHrSamples by remember(current.id) { mutableStateOf<List<Int>?>(null) }
-    LaunchedEffect(current.id) {
-        try {
-            val samples = db.activityDao().getHeartRateSamples(current.id)
-            if (samples.isNotEmpty()) {
-                dbHrSamples = samples.map { it.bpm.roundToInt() }
-            }
-        } catch (_: Exception) {}
     }
 
     fun action(block: suspend () -> Unit) {
@@ -1049,18 +1041,8 @@ fun ProfileActivitySummarySheet(
     }
 
     val splits = remember(recordedPoints) { cat.ruteta.phone.record.activitySplits(recordedPoints) }
-    val summary = remember(current, authorName, dbHrSamples, trackPoints, splits) {
-        val base = current.toSummary(authorName = authorName).copy(points = trackPoints, splits = splits)
-        if (dbHrSamples != null) {
-            val samples = dbHrSamples!!
-            base.copy(
-                averageHeartRate = samples.average().roundToInt(),
-                maxHeartRate = samples.maxOrNull() ?: base.maxHeartRate,
-                heartRateSamples = samples,
-            )
-        } else {
-            base
-        }
+    val summary = remember(current, authorName, pulseSamples, trackPoints, splits) {
+        current.toSummary(authorName, pulseSamples).copy(points = trackPoints, splits = splits)
     }
 
     // Volver a hacer la actividad en local: marca su recorrido como ruta a seguir y abre Grabar,

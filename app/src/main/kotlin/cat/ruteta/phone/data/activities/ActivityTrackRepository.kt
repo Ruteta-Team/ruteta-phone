@@ -18,16 +18,53 @@ class ActivityTrackRepository(context: Context) {
     private val appContext = context.applicationContext
     private val api by lazy { ActivityNetworkClient.create(SesionStore(appContext)) }
 
-    suspend fun puntos(activityId: String): List<PuntoActividad> {
-        val locales = withContext(Dispatchers.IO) {
-            RutetaRoomDb.get(appContext).activityDao().getPoints(activityId)
+    suspend fun puntos(activityId: String): List<PuntoActividad> =
+        loadDetail(activityId, includeHeartRate = false).points
+
+    /** Una sola petició recupera el traçat i el pols que falten a Room. */
+    internal suspend fun loadDetail(
+        activityId: String,
+        includeHeartRate: Boolean = true,
+    ): ActivityDetailData {
+        val dao = RutetaRoomDb.get(appContext).activityDao()
+        val points = withContext(Dispatchers.IO) {
+            dao.getPoints(activityId).map {
+                PuntoActividad(it.latitude, it.longitude, it.altitude, it.time, it.segmentIndex)
+            }
         }
-        if (locales.isNotEmpty()) {
-            return locales.map { PuntoActividad(it.latitude, it.longitude, it.altitude, it.time, it.segmentIndex) }
+        val samples = if (includeHeartRate) try {
+            dao.getHeartRateSamples(activityId).map { it.bpm }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            android.util.Log.w("ActivityTrack", "No s'ha pogut llegir el pols de Room", e)
+            emptyList()
+        } else emptyList()
+        if (points.isNotEmpty() && (!includeHeartRate || samples.isNotEmpty())) {
+            return ActivityDetailData(points, samples)
         }
-        val detalle = llamar { api.getActivity(activityId).cuerpo() }
-        return detalle.trackPoints
-            .sortedBy { it.seq }
-            .map { PuntoActividad(it.latitude, it.longitude, it.altitude, it.time, it.segmentIndex) }
+        val detail = try {
+            llamar { api.getActivity(activityId).cuerpo() }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            if (!includeHeartRate) throw e
+            android.util.Log.w("ActivityTrack", "No s'ha pogut carregar el detall remot", e)
+            return ActivityDetailData(points, samples, mapFailed = points.isEmpty())
+        }
+        return ActivityDetailData(
+            points = points.ifEmpty {
+                detail.trackPoints.orEmpty().sortedBy { it.seq }.map {
+                    PuntoActividad(it.latitude, it.longitude, it.altitude, it.time, it.segmentIndex)
+                }
+            },
+            samples = samples.ifEmpty { detail.heartRateSamples.orEmpty().map { it.bpm } },
+        )
     }
 }
+
+internal data class ActivityDetailData(
+    val points: List<PuntoActividad>,
+    val samples: List<Double>,
+    val mapFailed: Boolean = false,
+)

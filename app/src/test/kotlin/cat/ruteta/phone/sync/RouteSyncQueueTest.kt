@@ -45,6 +45,32 @@ class RouteSyncQueueTest {
     private val pending = FakePendingRouteDao()
     private val saved = FakeSavedRouteDao()
 
+    @Test
+    fun `desa els errors de validacio i la traca sense copiar el cos`() = runTest {
+        convertida()
+        val json = """{"codigo":"TRAZADO_NO_VALIDO","traceId":"00-abc","errors":{"geometry.coordinates":["Invalid line"]},"token":"secret"}"""
+        val queue = RouteSyncQueue(pending, saved, upload = {
+            Response.error(400, json.toResponseBody("application/json".toMediaType()))
+        })
+        assertFalse(queue.uploadPending())
+        val row = pending.rows.getValue("abc")
+        assertTrue(row.failed)
+        val reason = requireNotNull(row.lastError)
+        listOf("HTTP 400", "TRAZADO_NO_VALIDO", "00-abc", "geometry.coordinates", "Invalid line")
+            .forEach { assertTrue(reason.contains(it)) }
+        assertFalse(reason.contains("secret"))
+    }
+
+    @Test
+    fun `un error sense JSON conserva estat i reintent`() = runTest {
+        convertida()
+        val queue = RouteSyncQueue(pending, saved, upload = {
+            Response.error(503, "<html>error</html>".toResponseBody("text/html".toMediaType()))
+        })
+        assertTrue(queue.uploadPending())
+        assertEquals("HTTP 503", pending.rows.getValue("abc").lastError)
+    }
+
     /** Deja en las dos tablas una ruta convertida, como hace RutaConvertidaRepository. */
     private suspend fun convertida(clientId: String = "abc"): RouteUploadRequest {
         val puntos = (0 until 10).map { PuntoActividad(39.57 + it * 0.0001, 2.65, 100.0, it * 5000L) }

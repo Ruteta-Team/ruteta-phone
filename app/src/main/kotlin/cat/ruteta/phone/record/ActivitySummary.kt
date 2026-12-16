@@ -35,7 +35,11 @@ data class ActivitySummary(
 fun estimateCalories(km: Double, type: ActivityType): String =
     "≈ ${(km * if (type == ActivityType.RUNNING) 65 else 50).roundToInt()} kcal"
 
-fun RemoteActivitySummary.toSummary(authorName: String): ActivitySummary {
+fun RemoteActivitySummary.toSummary(
+    authorName: String,
+    samples: List<Double> = emptyList(),
+): ActivitySummary {
+    val pulse = samples.filter { it.isFinite() && it > 0.0 }
     val km = distanceMeters / 1000.0
     val type = ActivityType.fromStored(activityType) ?: ActivityType.RUNNING
 
@@ -52,8 +56,8 @@ fun RemoteActivitySummary.toSummary(authorName: String): ActivitySummary {
         calories = estimateCalories(km, type),
         splits = emptyList(),
         points = emptyList(),
-        averageHeartRate = averageHeartRate?.roundToInt(),
-        maxHeartRate = maxHeartRate?.roundToInt(),
-        heartRateSamples = emptyList(),
+        averageHeartRate = averageHeartRate?.roundToInt() ?: pulse.takeIf { it.isNotEmpty() }?.average()?.roundToInt(),
+        maxHeartRate = maxHeartRate?.roundToInt() ?: pulse.maxOrNull()?.roundToInt(),
+        heartRateSamples = pulse.map { it.roundToInt() },
     )
 }

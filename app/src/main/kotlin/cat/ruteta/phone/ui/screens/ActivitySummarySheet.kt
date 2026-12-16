@@ -292,7 +292,7 @@ fun ActivitySummaryContent(
         }
 
         // Gráfico de pulso cardíaco (debajo de los parciales)
-        if (summary.heartRateSamples.isNotEmpty()) {
+        if (summary.heartRateSamples.isNotEmpty() || summary.averageHeartRate != null || summary.maxHeartRate != null) {
             Spacer(Modifier.height(24.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(
@@ -310,10 +310,18 @@ fun ActivitySummaryContent(
                 )
             }
             Spacer(Modifier.height(12.dp))
-            HeartRateGraph(
-                samples = summary.heartRateSamples,
-                isDark = isDark,
-            )
+            if (summary.heartRateSamples.isNotEmpty()) {
+                HeartRateGraph(samples = summary.heartRateSamples, isDark = isDark)
+            } else {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                    summary.averageHeartRate?.let {
+                        HeartStatItem(label = "Mitjana", value = "$it ppm", isDark = isDark, highlight = true)
+                    }
+                    summary.maxHeartRate?.let {
+                        HeartStatItem(label = "Màxim", value = "$it ppm", isDark = isDark)
+                    }
+                }
+            }
         }
     }
 }
@@ -417,11 +425,11 @@ fun HeartRateGraph(
 ) {
     if (samples.isEmpty()) return
 
-    val minBpm = (samples.minOrNull() ?: 100).coerceAtLeast(60)
-    val maxBpm = (samples.maxOrNull() ?: 180).coerceAtMost(220)
+    val minBpm = samples.minOrNull() ?: return
+    val maxBpm = samples.maxOrNull() ?: return
     val avgBpm = samples.average().roundToInt()
 
-    var selectedIndex by remember { mutableStateOf<Int?>(null) }
+    var selectedIndex by remember(samples) { mutableStateOf<Int?>(null) }
 
     Column(modifier = modifier.fillMaxWidth()) {
         Row(

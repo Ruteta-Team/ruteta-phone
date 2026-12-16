@@ -24,6 +24,12 @@ internal data class ActivityTitleRequest(val title: String)
 internal data class RemoteActivityDetail(
     val activity: RemoteActivitySummary,
     val trackPoints: List<RemoteTrackPoint> = emptyList(),
+    val heartRateSamples: List<RemoteHeartRateSample>? = null,
+)
+
+internal data class RemoteHeartRateSample(
+    val time: Long,
+    val bpm: Double,
 )
 
 /** Un punto GPS de la actividad tal como lo devuelve la API (ordenados por seq). */

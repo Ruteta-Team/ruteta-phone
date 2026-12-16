@@ -11,7 +11,6 @@ import cat.ruteta.phone.data.routing.toSavedEntity
 import com.google.gson.Gson
 import kotlinx.coroutines.CancellationException
 import retrofit2.Response
-import java.io.IOException
 
 /**
  * Sube a la API las rutas convertidas desde una actividad (tabla pending_routes).
@@ -78,7 +77,6 @@ internal class RouteSyncQueue(
             val response = upload(request)
             val status = response.code()
             val body = response.body()
-            response.errorBody()?.close()
             when {
                 status in 200..201 && body != null -> {
                     val remote = body.toSavedEntity()
@@ -89,22 +87,19 @@ internal class RouteSyncQueue(
                     log("Ruta ${pending.clientId} pujada com a ${remote.id}")
                     true
                 }
-                esReintentable(status) -> {
-                    pendingDao.markAttempt(pending.clientId, "HTTP $status")
-                    false
-                }
                 else -> {
-                    pendingDao.markFailed(pending.clientId, "HTTP $status")
-                    log("Ruta ${pending.clientId} rebutjada: HTTP $status")
-                    true
+                    val failure = routeUploadError(response)
+                    val retry = esReintentable(status)
+                    if (retry) pendingDao.markAttempt(pending.clientId, failure.description)
+                    else pendingDao.markFailed(pending.clientId, failure.description)
+                    log("Ruta ${pending.clientId} retry=$retry ${failure.logSummary}")
+                    !retry
                 }
             }
         } catch (e: CancellationException) {
             throw e
-        } catch (e: IOException) {
-            pendingDao.markAttempt(pending.clientId, e.javaClass.simpleName)
-            false
         } catch (e: Exception) {
+            log("Ruta ${pending.clientId} retry=true ${e.javaClass.simpleName}")
             // Respuesta inesperada (p. ej. sin trazado): se reintenta más tarde.
             pendingDao.markAttempt(pending.clientId, e.javaClass.simpleName)
             false
